@@ -1,6 +1,6 @@
 const { createLogger } = require('./logger');
 const { loadContent } = require('./contentCache');
-const { loadGoods } = require('./goods');
+const { loadGoods, goodMass } = require('./goods');
 const { loadInternals } = require('./internals');
 const { getLocalizedGameMessage } = require('./gameMessages');
 const { quote } = require('./pricing');
@@ -364,10 +364,7 @@ class Market {
    * market.calculateGoodMass(goodsData.wheat, 10);
    */
   calculateGoodMass(good, quantity) {
-    const { mass, units } = good?.finishedMass || {};
-    if (units === 'metric tons') return mass * quantity;
-    if (units === 'kilograms') return (mass * quantity) / 1000;
-    return 0;
+    return goodMass(good, quantity);
   }
 
   /**

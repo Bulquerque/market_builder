@@ -346,6 +346,37 @@ describe('a world\'s day (M1.4)', () => {
       expect(company.getStock(world.id, 'wheat')).toBe(2300);
     });
 
+    test('storage counts tons: a light good fits many units in the last ton (D-101)', () => {
+      const game = createTestGame();
+      const world = game.findStellarObject(HOME_WORLD_ID);
+      const company = game.findCorporation(world.owner);
+      world.buildings.setProduct(1, 'yeast'); // 10 kg a unit
+      company.setHeld(world.id, 'yeast', true);
+      company.addStock(world.id, 'wheat', 299);
+
+      const summary = runWorldDay(world, dayContext(game, world));
+
+      expect(summary.production[0].capacity).toBeGreaterThan(0);
+      expect(summary.production[0].stocked).toBe(Math.min(100, summary.production[0].capacity));
+      expect(company.getStock(world.id, 'yeast')).toBe(summary.production[0].stocked);
+    });
+
+    test('held stock over capacity sells by the ton: a heavy good sells only the units it takes', () => {
+      const game = createTestGame();
+      const world = game.findStellarObject(HOME_WORLD_ID);
+      const company = game.findCorporation(world.owner);
+      setStock(world, 'wood', 0);
+      company.setHeld(world.id, 'wood', true);
+      company.setHeld(world.id, 'jewelry', true);
+      company.addStock(world.id, 'wood', 300);
+      company.addStock(world.id, 'jewelry', 50); // 0.5 t over
+
+      const summary = runWorldDay(world, dayContext(game, world));
+
+      expect(summary.stockSold).toEqual(expect.objectContaining({ wood: 1 }));
+      expect(company.getStock(world.id, 'jewelry')).toBe(50);
+    });
+
     test('upkeep goods come from own stock first, with no money for them (D-61)', () => {
       const game = createTestGame();
       const world = game.findStellarObject(HOME_WORLD_ID);

@@ -1,36 +1,72 @@
 /**
- * Company stock at a world (M2.2, D-95 to D-97): how much a company can store there, and what its stock is worth.
+ * Company stock at a world (M2.2, D-95 to D-97, D-101): how much a company can store there, in tons like a ship's
+ * hold, and what its stock is worth.
  * Pure functions; the stock itself lives on the company (`Corporation.getStock()`, `addStock()`, ...), and the
  * daily rules that fill and empty it are in `worldDay.js`.
  */
 const { pricingContext, unitPrice, toWholeCredits } = require('../pricing');
+const { goodMass } = require('../goods');
+
+/** Absorbs floating-point noise when comparing tons. */
+const TON_EPSILON = 1e-9;
 
 /**
- * Units a world's buildings can store: the sum of each finished building's `storage` (buildings.json). Every
- * building on a world works for its owner, so this is the owner's capacity there. Storage counts units of any
- * good alike.
+ * Tons a world's buildings can store: the sum of each finished building's `storage` (buildings.json, D-101). Every
+ * building on a world works for its owner, so this is the owner's capacity there.
  * @param {Object} world - Stellar object with `buildings`.
  * @param {Object} buildingsData - Building definitions keyed by type.
- * @returns {number} Whole units, 0 or more.
+ * @returns {number} Tons, 0 or more.
  * @example
  * storageCapacity(farmWorld, buildingsData); // 300 with one Farm (D-97)
  */
 function storageCapacity(world, buildingsData) {
   const instances = typeof world?.buildings?.list === 'function' ? world.buildings.list() : [];
-  return instances.reduce((sum, instance) => sum + Math.max(0, Math.floor(buildingsData?.[instance.type]?.storage || 0)), 0);
+  return instances.reduce((sum, instance) => sum + Math.max(0, buildingsData?.[instance.type]?.storage || 0), 0);
 }
 
 /**
- * Units a company can still put into its stock at a world.
+ * Tons of goods a company holds at a world.
+ * @param {Object} company - Corporation.
+ * @param {number|string} worldId - Stellar object id.
+ * @param {Object} goodsData - The goods catalog (for masses).
+ * @returns {number} Tons.
+ * @example
+ * stockMass(company, 3, goodsData); // 120
+ */
+function stockMass(company, worldId, goodsData) {
+  return Object.entries(company.getStockAt(worldId))
+    .reduce((sum, [goodName, units]) => sum + goodMass(goodsData?.[goodName], units), 0);
+}
+
+/**
+ * Tons a company can still put into its stock at a world.
  * @param {Object} company - Corporation.
  * @param {Object} world - Stellar object.
  * @param {Object} buildingsData - Building definitions keyed by type.
- * @returns {number} Whole units, 0 or more (0 when the stock is at or over capacity).
+ * @param {Object} goodsData - The goods catalog (for masses).
+ * @returns {number} Tons, 0 or more (0 when the stock is at or over capacity).
  * @example
- * const room = stockRoom(company, world, buildingsData);
+ * const room = stockRoom(company, world, buildingsData, goodsData);
  */
-function stockRoom(company, world, buildingsData) {
-  return Math.max(0, storageCapacity(world, buildingsData) - company.getStockTotal(world.id));
+function stockRoom(company, world, buildingsData, goodsData) {
+  const room = storageCapacity(world, buildingsData) - stockMass(company, world.id, goodsData);
+  return room > TON_EPSILON ? room : 0;
+}
+
+/**
+ * Whole units of a good that fit in some tons. A good with no mass always fits.
+ * @param {Object} good - Good definition.
+ * @param {number} tons - Room in tons.
+ * @returns {number} Whole units (Infinity for a good with no mass).
+ * @example
+ * unitsThatFit(goodsData.jewelry, 1); // 100
+ */
+function unitsThatFit(good, tons) {
+  const unit = goodMass(good, 1);
+  if (!(unit > 0)) {
+    return Infinity;
+  }
+  return Math.max(0, Math.floor((tons + TON_EPSILON) / unit));
 }
 
 /**
@@ -76,7 +112,9 @@ function createStockPricer(universe, goodsData, internals = {}) {
 
 module.exports = {
   storageCapacity,
+  stockMass,
   stockRoom,
+  unitsThatFit,
   stockUnitValue,
   createStockPricer
 };

@@ -11,7 +11,7 @@
 
 const { quote } = require('../pricing');
 const { getDemandTuning } = require('../economy/demand');
-const { storageCapacity } = require('../economy/companyStock');
+const { storageCapacity, stockMass } = require('../economy/companyStock');
 
 /** Days at the end of a run averaged for each building's late daily net, once prices have settled. */
 const LATE_WINDOW_DAYS = 30;
@@ -183,7 +183,7 @@ function createTracker(scenario) {
     return {
       company: company.name,
       worldName: world?.name || String(worldId),
-      used: company.getStockTotal(worldId),
+      used: Math.round(stockMass(company, worldId, game.getMarket().getGoodsData()) * 100) / 100,
       capacity: world ? storageCapacity(world, game.getBuildingsData()) : 0,
       goods: company.getStockAt(worldId)
     };

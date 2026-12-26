@@ -1,4 +1,6 @@
-const { storageCapacity, stockRoom, stockUnitValue, createStockPricer } = require('./companyStock');
+const {
+  storageCapacity, stockMass, stockRoom, unitsThatFit, stockUnitValue, createStockPricer
+} = require('./companyStock');
 const { pricingContext, unitPrice } = require('../pricing');
 const { createTestGame } = require('../testFixtures');
 const { grantBuilding } = require('../construction');
@@ -38,15 +40,30 @@ describe('company stock (M2.2)', () => {
     });
   });
 
-  describe('stockRoom', () => {
-    test('is capacity less everything the company holds there, never below 0', () => {
-      const { world, company, buildingsData } = setup();
-      expect(stockRoom(company, world, buildingsData)).toBe(300);
+  describe('stockMass and stockRoom (tons, D-101)', () => {
+    test('stock weighs what its goods weigh, as in a ship\'s hold', () => {
+      const { world, company, goodsData } = setup();
+      company.addStock(world.id, 'wheat', 100); // 1 t each
+      company.addStock(world.id, 'jewelry', 100); // 10 kg each
+      expect(stockMass(company, world.id, goodsData)).toBeCloseTo(101);
+    });
+
+    test('room is capacity less the stock\'s tons, never below 0', () => {
+      const { world, company, buildingsData, goodsData } = setup();
+      expect(stockRoom(company, world, buildingsData, goodsData)).toBe(300);
       company.addStock(world.id, 'wheat', 100);
-      company.addStock(world.id, 'cotton', 50);
-      expect(stockRoom(company, world, buildingsData)).toBe(150);
-      company.addStock(world.id, 'wood', 400);
-      expect(stockRoom(company, world, buildingsData)).toBe(0);
+      company.addStock(world.id, 'yeast', 500); // 5 t
+      expect(stockRoom(company, world, buildingsData, goodsData)).toBeCloseTo(195);
+      company.addStock(world.id, 'metalOre', 400);
+      expect(stockRoom(company, world, buildingsData, goodsData)).toBe(0);
+    });
+
+    test('unitsThatFit counts whole units by mass; a good with no mass always fits', () => {
+      const { goodsData } = setup();
+      expect(unitsThatFit(goodsData.jewelry, 1)).toBe(100);
+      expect(unitsThatFit(goodsData.wheat, 2.5)).toBe(2);
+      expect(unitsThatFit(goodsData.wheat, 0)).toBe(0);
+      expect(unitsThatFit({}, 0)).toBe(Infinity);
     });
   });
 

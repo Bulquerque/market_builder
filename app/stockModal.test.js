@@ -88,7 +88,7 @@ describe('stockModal (M2.2)', () => {
 
     expect(document.getElementById('modal-title').textContent).toBe('Company Stock');
     expect(document.getElementById('stock-heading').textContent).toBe('Acme stock at Harvest');
-    expect(document.getElementById('stock-capacity').textContent).toBe('Storage: 40 of 300 units');
+    expect(document.getElementById('stock-capacity').textContent).toBe('Storage: 40 of 300 tons');
     expect(document.getElementById('stock-cargo-space').textContent).toBe('Hold space free: 960.00 tons');
     expect(rowFor('cotton').querySelector('.stock-units').textContent).toBe('40');
     expect(rowFor('cotton').querySelector('.stock-hold').checked).toBe(false);
@@ -164,6 +164,21 @@ describe('stockModal (M2.2)', () => {
     expect(status.textContent).toBe('The company has only 40 units stored here');
     expect(status.classList.contains('is-error')).toBe(true);
     expect(mockContext.updateShipStatus).not.toHaveBeenCalled();
+  });
+
+  test('a refused hold toggle shows the error and puts the box back as the main process has it', async () => {
+    setupStockApi([stockState()], {
+      'set-stock-hold': { success: false, reason: 'Your company doesn\'t control this world' }
+    });
+    await modalManager.openStockModal({ id: 3, name: 'Harvest' });
+    const hold = rowFor('cotton').querySelector('.stock-hold');
+    hold.checked = true;
+    hold.dispatchEvent(new Event('change'));
+    await flush();
+    await flush();
+
+    expect(document.getElementById('stock-action-message').textContent).toBe('Your company doesn\'t control this world');
+    expect(rowFor('cotton').querySelector('.stock-hold').checked).toBe(false);
   });
 
   test('IPC failures are shown, not swallowed', async () => {

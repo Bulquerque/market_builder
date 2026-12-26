@@ -124,7 +124,24 @@ function loadGoods(dataDirectory = DEFAULT_DATA_DIRECTORY, internals = loadInter
   return catalog;
 }
 
+/**
+ * Mass of some units of a good, in tons, from its `finishedMass`: what it takes in a ship's hold and in company
+ * storage (D-101). A good without a known mass weighs nothing.
+ * @param {Object} good - Good definition with `finishedMass` (`{ mass, units: 'metric tons'|'kilograms' }`).
+ * @param {number} quantity - Units.
+ * @returns {number} Tons.
+ * @example
+ * goodMass(goodsData.jewelry, 100); // 1 (10 kg each)
+ */
+function goodMass(good, quantity) {
+  const { mass, units } = good?.finishedMass || {};
+  if (units === 'metric tons') return mass * quantity;
+  if (units === 'kilograms') return (mass * quantity) / 1000;
+  return 0;
+}
+
 module.exports = {
   deriveGoods,
+  goodMass,
   loadGoods
 };

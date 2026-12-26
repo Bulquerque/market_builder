@@ -122,7 +122,7 @@ function formatReport(result) {
   lines.push(`  recirculation paid to worlds ${formatNumber(supply.recirculationPaid)}, collected ${formatNumber(supply.recirculationCollected)}`);
   lines.push('', 'Company stock at the end (M2.2)');
   const stockRows = (result.summary.stock || []).map((row) => [row.company, row.worldName,
-    `${formatNumber(row.used)} / ${formatNumber(row.capacity)}`,
+    `${formatNumber(row.used)} / ${formatNumber(row.capacity)} t`,
     Object.entries(row.goods).map(([goodName, units]) => `${goodName} ${formatNumber(units)}`).join(', ') || '-']);
   if (stockRows.length > 0) {
     lines.push(...table(['company', 'world', 'stored', 'goods'], stockRows));

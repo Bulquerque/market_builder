@@ -143,8 +143,18 @@ describe('company stock actions (M2.2)', () => {
       expect(unloadToCompanyStock(game, 'wheat', 6).reason).toBe('You have only 5 units in the hold');
       expect(unloadToCompanyStock(game, 'wheat', 1, 'player').reason).toBe('You have only 0 units in the hold');
       company.addStock(world.id, 'cotton', 298);
-      expect(unloadToCompanyStock(game, 'wheat', 5).reason).toBe('Storage has room for only 2 more units');
+      expect(unloadToCompanyStock(game, 'wheat', 5).reason).toBe('Storage has room for only 2.00 more tons');
       expect(player.getCompanyCargoQuantity('wheat')).toBe(5);
+    });
+
+    test('storage counts tons: light goods fit where heavy ones don\'t (D-101)', () => {
+      const { game, world, company, player } = atHome();
+      company.addStock(world.id, 'wheat', 299);
+      player.addCompanyCargo('jewelry', 100); // 1 t
+      player.addCompanyCargo('wheat', 2);
+      expect(unloadToCompanyStock(game, 'wheat', 2).success).toBe(false);
+      expect(unloadToCompanyStock(game, 'jewelry', 100).success).toBe(true);
+      expect(getCompanyStockState(game).used).toBe(300);
     });
 
     test('company cargo counts against the hold for the player\'s own purchases', () => {

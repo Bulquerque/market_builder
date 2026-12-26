@@ -334,7 +334,7 @@
   "company_stock": {
     "modal_title": "Company Stock",
     "heading": "{companyName} stock at {objectName}",
-    "capacity": "Storage: {used} of {capacity} units",
+    "capacity": "Storage: {used} of {capacity} tons",
     "cargo_space": "Hold space free: {free} tons",
     "good_heading": "Good",
     "stock_heading": "Stored",
@@ -345,7 +345,7 @@
     "load_button": "Load",
     "unload_button": "Unload",
     "invest_button": "Unload yours",
-    "hold_help": "Held goods are stored instead of sold, until storage is full. Stock of goods not held is sold to the market at the end of each day.",
+    "hold_help": "Held goods are stored instead of sold, until storage (counted in tons, like the hold) is full. Stock of goods not held is sold to the market at the end of each day.",
     "empty": "Nothing stored here. Hold a good to keep its output.",
     "buildings_heading": "Buildings",
     "building_line": "{buildingType} {buildingId}: {productLabel}",
@@ -366,7 +366,7 @@
       "insufficient_stock": "The company has only {available} units stored here",
       "insufficient_cargo": "You have only {available} units in the hold",
       "insufficient_cargo_space": "Not enough hold space: need {cargoNeeded} tons, {availableSpace} free",
-      "insufficient_storage": "Storage has room for only {room} more units"
+      "insufficient_storage": "Storage has room for only {room} more tons"
     },
     "load_error": "Unable to load company stock",
     "action_error": "Unable to update company stock"

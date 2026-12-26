@@ -64,6 +64,24 @@ describe('the economy\'s daily steps (M1.4)', () => {
     expect(game.auditMoney().balanced).toBe(true);
   });
 
+  test('stock sold at the end of the day earns the world no new money: only output counts (D-99)', () => {
+    const game = createTestGame({ moneyGrowth: { salesShare: 0.5, worldDailyCapShare: 0.05 } });
+    const company = game.getPlayer().corporation;
+    const homeId = company.getHomeWorldId();
+    company.addStock(homeId, 'wood', 50); // hauled in, not held: sold tonight
+    const report = blankReport();
+    runWorldsStep({ game, day: 1, report });
+    const home = report.worlds[0];
+
+    runMoneyGrowthStep({ game, day: 1, report });
+
+    expect(home.stockSold.wood).toBeGreaterThan(0);
+    expect(home.revenue).toBeGreaterThan(home.productionSales);
+    expect(report.growth).toEqual(expect.objectContaining({ sales: home.productionSales,
+      growth: Math.floor(home.productionSales / 2) }));
+    expect(game.auditMoney().balanced).toBe(true);
+  });
+
   test('the growth step with no worlds step before it grows nothing', () => {
     const game = createTestGame();
     const report = blankReport();

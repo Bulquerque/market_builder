@@ -4,10 +4,10 @@
  * - money is conserved (`game.auditMoney()`)
  * - every balance is a whole number; only companies may be below zero
  * - every market stock is a finite number, 0 or more
- * - every company's stock at a world is whole units, 0 or more, and within its storage there (M2.2)
+ * - every company's stock at a world is whole units, 0 or more, and within its storage there in tons (M2.2, D-101)
  * - each company's cash changed by exactly what the day's world summaries say it earned (its P&L reconciles)
  */
-const { storageCapacity } = require('../economy/companyStock');
+const { storageCapacity, stockMass } = require('../economy/companyStock');
 
 /**
  * A failure found by a check.
@@ -108,9 +108,9 @@ function checkCompanyStock(game, day) {
         }
       }
       const capacity = world ? storageCapacity(world, buildingsData) : 0;
-      const used = company.getStockTotal(worldId);
-      if (used > capacity) {
-        failures.push({ day, check: 'company-stock', detail: `${company.name} holds ${used} at ${worldName}, storage ${capacity}` });
+      const used = stockMass(company, worldId, game.getMarket().getGoodsData());
+      if (used > capacity + 1e-9) {
+        failures.push({ day, check: 'company-stock', detail: `${company.name} holds ${used} t at ${worldName}, storage ${capacity} t` });
       }
     }
   }

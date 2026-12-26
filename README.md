@@ -200,7 +200,7 @@ The game uses a configurable data directory system to support multiple languages
     company holds that good there
   - `value` - Base value of the building
   - `image` - Path to building image
-  - `storage` - Units of goods the building lets its company keep at the world (Farm, Ranch, Mine and Well 300,
+  - `storage` - Metric tons of goods the building lets its company keep at the world (Farm, Ranch, Mine and Well 300,
     Factory 50, Warehouse 2000). The player can load the company's stock into the ship's hold and unload it at
     another company world, or sell it at any market for the company
   - Energy, shields, and weapon capabilities

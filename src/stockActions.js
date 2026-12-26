@@ -6,7 +6,7 @@
  * unloaded into stock are an investment in kind. Every request is checked here, whatever the renderer sends.
  */
 const { controlledLocalWorld, findControllingCorporation } = require('./construction');
-const { storageCapacity, stockRoom } = require('./economy/companyStock');
+const { storageCapacity, stockMass, stockRoom, unitsThatFit } = require('./economy/companyStock');
 const { isProducer, resolveProduct } = require('./economy/production');
 const { pricingContext, marketRoom } = require('./pricing');
 
@@ -142,7 +142,7 @@ function getCompanyStockState(game) {
     objectName: world.name,
     companyName: company.name,
     capacity: storageCapacity(world, buildingsData),
-    used: company.getStockTotal(world.id),
+    used: Math.round(stockMass(company, world.id, goodsData) * 100) / 100,
     cargoSpaceLeft: game.getMarket().cargoSpaceLeft(player),
     goods,
     buildings
@@ -244,9 +244,9 @@ function unloadToCompanyStock(game, goodName, quantity, source = 'company') {
   if (available < quantity) {
     return refuse(game, 'insufficient_cargo', { available });
   }
-  const room = stockRoom(company, world, game.getBuildingsData());
-  if (room < quantity) {
-    return refuse(game, 'insufficient_storage', { room });
+  const room = stockRoom(company, world, game.getBuildingsData(), game.getMarket().getGoodsData());
+  if (unitsThatFit(checked.good, room) < quantity) {
+    return refuse(game, 'insufficient_storage', { room: room.toFixed(2) });
   }
   if (own) {
     player.removeCargo(goodName, quantity);

@@ -63,7 +63,7 @@ function runWorldsStep({ game, report }) {
 function runMoneyGrowthStep({ game, report }) {
   const sales = (report.worlds || []).map((summary) => ({
     world: game.findStellarObject(summary.worldId),
-    sales: summary.revenue
+    sales: summary.productionSales
   }));
   report.growth = runMoneyGrowth({ money: game.getMoney(), galaxy: game.getGalaxy(), sales,
     internals: game.getInternals() });

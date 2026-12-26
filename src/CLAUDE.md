@@ -110,9 +110,9 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - Player and NPC corporations
   - `getHomeWorldId()` / `setHomeWorldId(id)`: the world the starting package handed out
   - **Stock at each world (M2.2, D-95):** `stock` is `{ [worldId]: { goods, holds } }`; use the accessors:
-    `getStock(worldId, good)`, `getStockAt(worldId)`, `getStockTotal(worldId)`, `getStockWorldIds()`,
-    `addStock()`, `removeStock()` (whole units; false and no change when short), `isHeld()`, `setHeld()`,
-    `getHeldGoods()`. Capacity is not checked here: use `stockRoom()` (src/economy/companyStock.js)
+    `getStock(worldId, good)`, `getStockAt(worldId)`, `getStockTotal(worldId)` (units, not tons),
+    `getStockWorldIds()`, `addStock()`, `removeStock()` (whole units; false and no change when short), `isHeld()`,
+    `setHeld()`, `getHeldGoods()`. Capacity is not checked here: use `stockRoom()` (src/economy/companyStock.js)
   - `calculateTotalValue(universe, shipValues, priceStock)` values stock with a pricer
     (`game.getStockPricer()`: each unit at its world's market price, the good's value where there is no market)
   - **Ownership is keyed by company name**, so names must be unique and never `INDEPENDENT_OWNER`
@@ -157,7 +157,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 
 - **src/goods.js** - The goods catalog (D-90): `loadGoods(dataDirectory, internals)` is goods.json with each made
   good's `value` derived from its recipe (markup × (inputs + one run), split across outputs, rounded up) and a
-  `stage`, cached per internals and deep-frozen; `deriveGoods()` is the pure core and throws on invalid recipes
+  `stage`, cached per internals and deep-frozen; `deriveGoods()` is the pure core and throws on invalid recipes;
+  `goodMass(good, quantity)` is the one mass rule (tons from `finishedMass`), behind cargo and storage
   - **Every reader of goods data uses the catalog** (`Market.getGoodsData()`, `get-goods-data`); goods.json has
     no value for made goods, so `loadContent('goods')` is only for checking the raw file
 
@@ -210,7 +211,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       its result says the market ended at the cap, `stocked` what went into stock), upkeep
       (`upkeep`, `upkeep_goods`, `upkeep_import`, allowed to overdraw the company; upkeep goods come from own
       stock first, with no money, then the market, and scale with the share of output made), the sale of stock
-      not held and stock over capacity (`production_sale`, reported as `stockSold` and included in `revenue`),
+      not held and stock over capacity (`production_sale`, reported as `stockSold` and included in `revenue`
+      but not in `productionSales`, D-99),
       consumption (no money), drift from the galaxy at the market's own price through
       `quote()`, the galaxy acting as an outside trader (`drift`, D-56). **Drift only brings in what a market
       is short of; it never takes a surplus away** (D-78): raw goods leave a world only through trade, a
@@ -220,7 +222,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       day's total and pays each world whose buildings sold production today `salesShare` × those sales, at
       most `worldDailyCapShare` × its healthy wallet a day (`money_growth` for both); credits over the cap are
       never created. New money passes through the galaxy so it can be routed differently later (D-76); the
-      galaxy's balance ends the step unchanged. It reads the worlds step's `report.worlds`, so it runs right
+      galaxy's balance ends the step unchanged. Sales are each summary's `productionSales` (output sold that day,
+      never stock sold, D-99), so hauled goods earn no new money. It reads the worlds step's `report.worlds`, so it runs right
       after it
     - `recirculation.js`: `rate` × the galaxy's gap to its target moved to or from wallets, split by healthy
       wallet (`recirculation`). It creates no money
@@ -228,9 +231,12 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       `data/game_internals.json`
   - Tuning is the `money` block of `data/game_internals.json`
 
-- **src/economy/companyStock.js** - Company stock rules (M2.2), pure: `storageCapacity(world, buildingsData)` (sum
-  of the finished buildings' `storage`), `stockRoom(company, world, buildingsData)`, `stockUnitValue()` (the
-  market's sell-side unit price now, or the good's value without a market), `createStockPricer()`
+- **src/economy/companyStock.js** - Company stock rules (M2.2), pure. **Storage is in metric tons** (D-101), weighed
+  like a ship's hold with `goodMass()` from src/goods.js: `storageCapacity(world, buildingsData)` (sum of the
+  finished buildings' `storage`, tons), `stockMass(company, worldId, goodsData)`,
+  `stockRoom(company, world, buildingsData, goodsData)` (tons left), `unitsThatFit(good, tons)` (whole units),
+  `stockUnitValue()` (the market's sell-side unit price now, or the good's value without a market),
+  `createStockPricer()`
 
 - **src/stockActions.js** - The player's stock actions (M2.2, D-95 to D-98), each taking the game first:
   `getCompanyStockState()` (the stock panel), `setStockHold()`, `loadCompanyStock()` (stock → company cargo,

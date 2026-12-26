@@ -95,6 +95,8 @@
         }
         if (!result.success) {
           showResult(result.reason, true);
+          // Redraw from the main process's state, so a refused hold toggle shows its real setting again.
+          await render();
           return;
         }
         showResult(result.message, false);

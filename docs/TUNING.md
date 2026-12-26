@@ -112,15 +112,16 @@ world values.
 ## Company storage (`storage` in `buildings.json`)
 
 Not a game_internals key: each building's `storage` is content, in `buildings.json`. A company keeps goods at
-a world it owns up to the sum of its buildings' storage there (M2.2, D-97). Held goods (a per-good setting at
+a world it owns up to the sum of its buildings' storage there (M2.2, D-97), measured in metric tons like a
+ship's hold (D-101): 300 t holds 300 wheat or 30,000 jewelry. Held goods (a per-good setting at
 each world, D-95) go into storage instead of the market until it is full; stock of goods not held sells to the
 market at the end of each day.
 
 | Building | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
-| Farm, Ranch, Mine, Well | 300 | units each | 0-1000 | How much an extraction building lets its company hold, about 5 days of a Farm's output. Higher makes holding through a weak market free without a Warehouse; 0 means nothing is held until a Warehouse is built. |
-| Factory | 50 | units each | 0-500 | Storage beside a Factory; M2.3 revisits it with factory inputs. |
-| Warehouse | 2000 | units each | 500-10000 | What a Warehouse adds, about 33 days of a Farm's output, at 500 credits and 20 refinedMetal to build and 2 a day upkeep. Much higher (it was 10000) makes the limit meaningless; lower makes a second Warehouse (at most 2 per world) necessary for a chain's buffers. |
+| Farm, Ranch, Mine, Well | 300 | tons each | 0-1000 | How much an extraction building lets its company hold, about 5 days of a Farm's output. Higher makes holding through a weak market free without a Warehouse; 0 means nothing is held until a Warehouse is built. |
+| Factory | 50 | tons each | 0-500 | Storage beside a Factory; M2.3 revisits it with factory inputs. |
+| Warehouse | 2000 | tons each | 500-10000 | What a Warehouse adds, about 33 days of a Farm's output, at 500 credits and 20 refinedMetal to build and 2 a day upkeep. Much higher (it was 10000) makes the limit meaningless; lower makes a second Warehouse (at most 2 per world) necessary for a chain's buffers. |
 
 ## Calendar (`calendar`)
 
@@ -202,7 +203,8 @@ where they started.
 ## Money growth (`moneyGrowth`)
 
 How the money supply grows with the economy (decisions D-54, D-74, D-76). Each day the galaxy is given the
-day's new money and pays it straight on to every world whose buildings sold production into its market:
+day's new money and pays it straight on to every world whose buildings sold production into its market (only
+output sold that day; company stock sold at the end of the day doesn't count, D-99):
 `salesShare` × those sales, at most `worldDailyCapShare` × its healthy wallet. The galaxy's own balance doesn't
 change, so recirculation is unaffected. Profits companies take out of wallets come back where the activity
 is, so busy worlds become richer markets; a world with no production gets nothing. Both values are

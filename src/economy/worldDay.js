@@ -23,7 +23,8 @@
 const { REASONS } = require('./money');
 const { pricingContext, quote, quotePurchase, tradeLimit, marketRoom } = require('../pricing');
 const { dailyBasket, getDemandTuning } = require('./demand');
-const { storageCapacity, stockRoom } = require('./companyStock');
+const { storageCapacity, stockMass, stockRoom, unitsThatFit } = require('./companyStock');
+const { goodMass } = require('../goods');
 const {
   isProducer,
   resolveProduct,
@@ -193,7 +194,8 @@ function produce(world, buildingData, instance, ctx) {
   const hasMarket = Boolean(world.marketState);
   const company = ctx.company;
   const toStock = !hasMarket || company.isHeld(world.id, product);
-  const stocked = toStock ? Math.min(whole, stockRoom(company, world, ctx.buildingsData)) : 0;
+  const room = toStock ? stockRoom(company, world, ctx.buildingsData, ctx.goodsData) : 0;
+  const stocked = toStock ? Math.min(whole, unitsThatFit(ctx.goodsData?.[product], room)) : 0;
   if (stocked > 0) {
     company.addStock(world.id, product, stocked);
   }
@@ -268,20 +270,23 @@ function sellStock(world, ctx) {
   const sold = {};
   let revenue = 0;
   const company = ctx.company;
-  let excess = Math.max(0, company.getStockTotal(world.id) - storageCapacity(world, ctx.buildingsData));
+  // Tons over capacity (D-101)
+  let excess = Math.max(0, stockMass(company, world.id, ctx.goodsData) - storageCapacity(world, ctx.buildingsData));
   // Goods not held sell first, so any excess left after them comes out of held goods.
   const entries = Object.entries(company.getStockAt(world.id))
     .map(([goodName, units]) => ({ goodName, units, held: company.isHeld(world.id, goodName) }))
     .sort((a, b) => Number(a.held) - Number(b.held));
   for (const { goodName, units, held } of entries) {
-    const toSell = held ? Math.min(units, excess) : units;
+    const unitMass = goodMass(ctx.goodsData?.[goodName], 1);
+    const excessUnits = unitMass > 0 ? Math.ceil(excess / unitMass - 1e-9) : 0;
+    const toSell = held ? Math.min(units, excessUnits) : units;
     if (toSell <= 0) continue;
     const sale = tradeWithMarket(world, goodName, toSell, 'sell', company, REASONS.PRODUCTION_SALE, ctx);
     if (sale.units > 0) {
       company.removeStock(world.id, goodName, sale.units);
       sold[goodName] = sale.units;
       revenue += sale.credits;
-      excess = Math.max(0, excess - sale.units);
+      excess = Math.max(0, excess - sale.units * unitMass);
     }
   }
   return { sold, revenue };
@@ -363,8 +368,11 @@ function drift(world, ctx) {
  * @param {Object} ctx - Day context: `{ money, galaxy, company, goodsData, buildingsData, internals }`, where
  *   company is the world's owner or null for an Independent world.
  * @returns {{worldId: number, worldName: string, owner: string, production: Object[],
- *   stockSold: Object<string, number>, revenue: number, upkeep: number, consumed: Object<string, number>,
- *   shortages: Object<string, number>, drift: {bought: number}}} What happened, for the day's report.
+ *   stockSold: Object<string, number>, revenue: number, productionSales: number, upkeep: number,
+ *   consumed: Object<string, number>, shortages: Object<string, number>, drift: {bought: number}}} What
+ *   happened, for the day's report. `revenue` is every sale to the market, stock included;
+ *   `productionSales` is only what the buildings sold from today's output, the measure money growth uses
+ *   (D-99), so goods hauled in and sold from stock earn the world no new money.
  * @example
  * const summary = runWorldDay(world, ctx);
  */
@@ -381,6 +389,7 @@ function runWorldDay(world, ctx) {
     production: buildings.production,
     stockSold: stockSale.sold,
     revenue: buildings.revenue + stockSale.revenue,
+    productionSales: buildings.revenue,
     upkeep: buildings.upkeep,
     consumed: consumption.consumed,
     shortages: consumption.shortages,
