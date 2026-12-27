@@ -134,6 +134,7 @@ document.addEventListener(
      */
     async function applyPageLabels() {
       await window.gameHelpers.applyMessageLabels(document, resolveMessageText);
+      document.title = await resolveMessageText('ui.window_title', {}, document.title);
       const input = document.getElementById('game-input');
       if (input) {
         input.placeholder = await resolveMessageText('ui.layout.command_placeholder');
@@ -395,9 +396,9 @@ document.addEventListener(
         shipMaxEnergy: shipData.energy
       };
 
-      const cargo = playerState.cargo || {};
       const goodsData = await window.api.invoke('get-goods-data');
-      const cargoUsed = window.gameHelpers.calculateCargoMass(cargo, goodsData);
+      // Own cargo and the company's cargo both fill the hold (D-96).
+      const cargoUsed = window.gameHelpers.calculateHoldMass(playerState, goodsData);
 
       let statusText = await resolveMessageText('ui.ship_status.in_space');
       const objects = locationState.objects || [];
@@ -478,7 +479,8 @@ document.addEventListener(
       displayStellarObjectProperties,
       closeModal: () => window.modalManager.closeModal(),
       openTradeModal: (obj) => window.modalManager.openTradeModal(obj),
-      openBuildingsModal: (obj, buildableBuildings) => window.modalManager.openBuildingsModal(obj, buildableBuildings)
+      openBuildingsModal: (obj, buildableBuildings) => window.modalManager.openBuildingsModal(obj, buildableBuildings),
+      openStockModal: (obj) => window.modalManager.openStockModal(obj)
     });
 
     window.modalManager.init({

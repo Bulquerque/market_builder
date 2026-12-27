@@ -69,6 +69,7 @@ the amounts a new game starts with, besides the player's `starting_credits` and 
 | `galaxyReserves` | 5000000 | credits | 2000000-10000000 | The wider galaxy's money. Construction imports are paid into it now; later it pays for market drift, so it must not run dry. |
 | `walletPerDemandScale` | 8000 | credits per point of demand scale | 4000-16000 | A world's healthy wallet is this × max(0, log10(population) − 4): about 52,000 on a Farm World, 1,500 on a Trading Post. Each world starts there. Lower means worlds run out of money to buy goods sooner. |
 | `walletFullPriceShare` | 0.5 | fraction of the healthy wallet | 0.25-1 | While a world's wallet holds at least this share of its healthy size, its market pays full price for goods. Below it, what it pays falls to nothing at empty, and it refuses sales it can't afford. At 1 any drop lowers prices. |
+| `minimumWallet` | 1000 | credits | 500-1500 | The smallest healthy wallet of any world with people (nobody-lives-here worlds have none). The formula above gives 0 below 10,000 people, so without it a Battle Station (5,000-7,000 people) refuses every sale. Kept below a Trading Post's 1,500. 0 restores the plain formula. |
 
 ## New game galaxy (`galaxy`)
 
@@ -109,6 +110,20 @@ world values.
 | `limitPerDecade` | 4 | buildings per power of ten of population | 2-8 | How much one world can hold. Higher lets one world host a whole industry and makes expanding less necessary; lower pushes the company onto more worlds sooner. |
 | `limitFloorLog10` | 2 | power of ten of population | 0-4 | Where worlds stop having room. Each step up takes `limitPerDecade` buildings off every world, which hits small stations and asteroids hardest. |
 
+## Company storage (`storage` in `buildings.json`)
+
+Not a game_internals key: each building's `storage` is content, in `buildings.json`. A company keeps goods at
+a world it owns up to the sum of its buildings' storage there (M2.2, D-97), measured in metric tons like a
+ship's hold (D-101): 300 t holds 300 wheat or 30,000 jewelry. Held goods (a per-good setting at
+each world, D-95) go into storage instead of the market until it is full; stock of goods not held sells to the
+market at the end of each day.
+
+| Building | Default | Units | Range | What changing it does |
+|---|---|---|---|---|
+| Farm, Ranch, Mine, Well | 300 | tons each | 0-1000 | How much an extraction building lets its company hold, about 5 days of a Farm's output. Higher makes holding through a weak market free without a Warehouse; 0 means nothing is held until a Warehouse is built. |
+| Factory | 50 | tons each | 0-500 | Storage beside a Factory; M2.3 revisits it with factory inputs. |
+| Warehouse | 2000 | tons each | 500-10000 | What a Warehouse adds, about 33 days of a Farm's output, at 500 credits and 20 refinedMetal to build and 2 a day upkeep. Much higher (it was 10000) makes the limit meaningless; lower makes a second Warehouse (at most 2 per world) necessary for a chain's buffers. |
+
 ## Calendar (`calendar`)
 
 Time is counted in ticks. Days and weeks (7 days) are worked out from the tick clock, and the day's
@@ -121,8 +136,8 @@ business (production, upkeep, interest and the rest, as they arrive) runs once a
 
 ## Production (`production`)
 
-Each day every Farm and Mine makes its product, sells it into its own world's market, and its company pays
-the world its upkeep. A building makes its rate (`farming` or `mining` in `buildings.json`) × the world's 0-10
+Each day every Farm and Mine makes its product, puts it into company storage if the good is held (M2.2) or
+sells it into its own world's market, and its company pays the world its upkeep. A building makes its rate (`farming` or `mining` in `buildings.json`) × the world's 0-10
 productivity rating in the product's category ÷ 10 × `unitsPerRatePoint`. Upkeep is wages and energy in
 credits, plus the goods in `operationCosts.goods`, bought from the world's market or imported.
 
@@ -189,7 +204,8 @@ where they started.
 ## Money growth (`moneyGrowth`)
 
 How the money supply grows with the economy (decisions D-54, D-74, D-76). Each day the galaxy is given the
-day's new money and pays it straight on to every world whose buildings sold production into its market:
+day's new money and pays it straight on to every world whose buildings sold production into its market (only
+output sold that day; company stock sold at the end of the day doesn't count, D-99):
 `salesShare` × those sales, at most `worldDailyCapShare` × its healthy wallet. The galaxy's own balance doesn't
 change, so recirculation is unaffected. Profits companies take out of wallets come back where the activity
 is, so busy worlds become richer markets; a world with no production gets nothing. Both values are

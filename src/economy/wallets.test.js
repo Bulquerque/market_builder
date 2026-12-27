@@ -35,7 +35,8 @@ describe('money tuning', () => {
       bankReserves: expect.any(String),
       galaxyReserves: expect.any(String),
       walletPerDemandScale: expect.any(String),
-      walletFullPriceShare: expect.any(String)
+      walletFullPriceShare: expect.any(String),
+      minimumWallet: expect.any(String)
     }));
   });
 
@@ -46,7 +47,8 @@ describe('money tuning', () => {
 
   test('falls back to the defaults key by key', () => {
     expect(getMoneyTuning()).toEqual(DEFAULT_MONEY_TUNING);
-    expect(getMoneyTuning({ money: { bankReserves: 1.5, galaxyReserves: -1, walletPerDemandScale: 'x', walletFullPriceShare: 1.5 } }))
+    expect(getMoneyTuning({ money: { bankReserves: 1.5, galaxyReserves: -1, walletPerDemandScale: 'x', walletFullPriceShare: 1.5,
+      minimumWallet: -5 } }))
       .toEqual(DEFAULT_MONEY_TUNING);
     expect(getMoneyTuning({ money: { bankReserves: 0, walletFullPriceShare: 1 } }))
       .toEqual({ ...DEFAULT_MONEY_TUNING, bankReserves: 0, walletFullPriceShare: 1 });
@@ -72,6 +74,14 @@ describe('healthyWallet', () => {
     expect(healthyWallet({ population: { current: 1e9 } }, { money: { walletPerDemandScale: 1000 } })).toBe(5000);
     expect(healthyWallet({})).toBe(0);
   });
+
+  test('a world with people holds at least the minimum wallet; an empty one holds none', () => {
+    expect(healthyWallet({ population: { current: 6000 } })).toBe(1000);
+    expect(healthyWallet({ population: { current: 10500 } })).toBe(1000);
+    expect(healthyWallet({ population: { current: 0 } })).toBe(0);
+    expect(healthyWallet({ population: { current: 6000 } }, { money: { minimumWallet: 0 } })).toBe(0);
+    expect(healthyWallet({ population: { current: 6000 } }, { money: { minimumWallet: 250 } })).toBe(250);
+  });
 });
 
 describe('walletFactor (D-40)', () => {
@@ -87,9 +97,11 @@ describe('walletFactor (D-40)', () => {
     expect(walletFactor(createWorld(1e9, 0))).toBe(0);
   });
 
-  test('worlds too small for a healthy size pay full price while they have any money', () => {
-    expect(walletFactor(createWorld(5000, 10))).toBe(1);
-    expect(walletFactor(createWorld(5000, 0))).toBe(0);
+  test('a small world measures against the minimum wallet; one nobody lives on pays full price while it has money', () => {
+    expect(walletFactor(createWorld(5000, 1000))).toBe(1);
+    expect(walletFactor(createWorld(5000, 250))).toBeCloseTo(0.5);
+    expect(walletFactor(createWorld(0, 10))).toBe(1);
+    expect(walletFactor(createWorld(0, 0))).toBe(0);
   });
 
   test('a bare object with no wallet pays full price, and the factor is never above 1', () => {

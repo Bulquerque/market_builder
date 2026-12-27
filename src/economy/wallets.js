@@ -8,20 +8,21 @@
 /**
  * Defaults used when `data/game_internals.json` has no valid `money` value.
  * @type {Readonly<{bankReserves: number, galaxyReserves: number, walletPerDemandScale: number,
- *   walletFullPriceShare: number}>}
+ *   walletFullPriceShare: number, minimumWallet: number}>}
  */
 const DEFAULT_MONEY_TUNING = Object.freeze({
   bankReserves: 500000,
   galaxyReserves: 5000000,
   walletPerDemandScale: 8000,
-  walletFullPriceShare: 0.5
+  walletFullPriceShare: 0.5,
+  minimumWallet: 1000
 });
 
 /**
  * Read the money tuning block, falling back to the defaults key by key.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {{bankReserves: number, galaxyReserves: number, walletPerDemandScale: number,
- *   walletFullPriceShare: number}} Money tuning.
+ *   walletFullPriceShare: number, minimumWallet: number}} Money tuning.
  * @example
  * const { bankReserves } = getMoneyTuning(game.getInternals());
  */
@@ -37,7 +38,8 @@ function getMoneyTuning(internals = {}) {
     walletFullPriceShare: Number.isFinite(block.walletFullPriceShare) &&
       block.walletFullPriceShare > 0 && block.walletFullPriceShare <= 1
       ? block.walletFullPriceShare
-      : DEFAULT_MONEY_TUNING.walletFullPriceShare
+      : DEFAULT_MONEY_TUNING.walletFullPriceShare,
+    minimumWallet: wholeCredits(block.minimumWallet, DEFAULT_MONEY_TUNING.minimumWallet)
   };
 }
 
@@ -56,22 +58,27 @@ function demandScale(population) {
 
 /**
  * The wallet a world's population holds when healthy: `walletPerDemandScale` × its demand scale, in whole
- * credits. A new game endows each world with this much; prices fall once a wallet drops well below it.
+ * credits, and at least `minimumWallet` for any world with people, so a small world (a Battle Station of a few
+ * thousand, demand scale 0) can still buy from traders. A world nobody lives on has none. A new game endows each
+ * world with this much; prices fall once a wallet drops well below it.
  * @param {Object} world - Stellar object with `population.current`.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {number} Whole credits.
  * @example
  * healthyWallet(farmWorld, internals); // about 52,000 for 4×10^10 people
+ * healthyWallet(battleStation, internals); // 1,000 (the minimum) for 6,000 people
  */
 function healthyWallet(world, internals = {}) {
-  const { walletPerDemandScale } = getMoneyTuning(internals);
-  return Math.round(walletPerDemandScale * demandScale(world?.population?.current));
+  const population = world?.population?.current;
+  if (!Number.isFinite(population) || population <= 0) return 0;
+  const { walletPerDemandScale, minimumWallet } = getMoneyTuning(internals);
+  return Math.max(minimumWallet, Math.round(walletPerDemandScale * demandScale(population)));
 }
 
 /**
  * Share of the normal sell price a world's market pays, from its wallet health (D-40): 1 while the wallet
- * holds at least `walletFullPriceShare` of its healthy size, falling linearly to 0 when empty. Worlds whose
- * population is too small to have a healthy size pay full price while they have any money. A world with no
+ * holds at least `walletFullPriceShare` of its healthy size, falling linearly to 0 when empty. A world with no
+ * healthy size (nobody lives there) pays full price while it has any money. A world with no
  * wallet at all (a bare test object) pays full price. Never above 1, which the round-trip guarantees need.
  * @param {Object} world - Stellar object.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
