@@ -23,14 +23,14 @@ const { tradeWithMarket } = require('./marketTrade');
 const { companyCashReserve } = require('./factoryTuning');
 
 /** Used when `game_internals.json` has no `retail` block. Keep in step with that file. */
-const DEFAULT_RETAIL_TUNING = Object.freeze({ priceMarkup: 1.2 });
+const DEFAULT_RETAIL_TUNING = Object.freeze({ priceMarkup: 1.1 });
 
 /**
  * Read the retail tuning block, falling back to the default.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {{priceMarkup: number}} Retail tuning.
  * @example
- * getRetailTuning(game.getInternals()).priceMarkup; // 1.2
+ * getRetailTuning(game.getInternals()).priceMarkup; // 1.1
  */
 function getRetailTuning(internals = {}) {
   const markup = internals?.retail?.priceMarkup;

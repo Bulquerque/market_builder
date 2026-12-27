@@ -38,14 +38,37 @@ describe('harness command line (M1.6)', () => {
       '--json'])).toEqual({
       help: false,
       json: true,
+      chains: null,
       options: { days: 30, seed: 4, galaxy: 'small', worlds: ['Earth-like'],
         builds: [{ type: 'Farm', product: 'cotton' }, { type: 'Farm' }, { type: 'Mine', world: 'Earth-like' }],
         holds: [], overrides: { 'drift.rate': 0.1 } }
     });
-    expect(parseCommandLine([])).toEqual({ help: false, json: false, options: { worlds: [], builds: [], holds: [], overrides: {} } });
+    expect(parseCommandLine([])).toEqual({ help: false, json: false, chains: null, options: { worlds: [], builds: [], holds: [], overrides: {} } });
     expect(parseCommandLine(['--hold', 'wheat', '--hold', 'cotton@Earth-like']).options.holds)
       .toEqual([{ good: 'wheat' }, { good: 'cotton', world: 'Earth-like' }]);
     expect(() => parseCommandLine(['--nope'])).toThrow();
+  });
+
+  test('--chains and --chain ask for the matrix, which sets its own worlds and buildings (M2.7)', () => {
+    expect(parseCommandLine(['--chains']).chains).toEqual([]);
+    expect(parseCommandLine(['--chain', 'bread', '--chain', 'meals']).chains).toEqual(['bread', 'meals']);
+    expect(() => parseCommandLine(['--chains', '--build', 'Farm'])).toThrow('--chains sets its own');
+  });
+
+  test('main prints the matrix, and exits 2 for a chain it does not know', () => {
+    const spy = jest.spyOn(harness, 'runSimulation').mockReturnValue({ ok: true, summary: {
+      buildings: [{ granted: false, cost: 1000, lateDailyNet: 5 }], worlds: [{ dailyNet: 10 }],
+      money: { worlds: { start: 100, end: 95 } } } });
+    try {
+      const io = capture();
+      expect(main(['--chain', 'bread'], io.io)).toBe(0);
+      expect(io.out.join('')).toContain('Chain matrix: days 180');
+      const bad = capture();
+      expect(main(['--chain', 'soup'], bad.io)).toBe(2);
+      expect(bad.err.join('')).toContain('Unknown chain soup');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('main prints the report and exits 0 when the checks pass, or JSON with --json', () => {

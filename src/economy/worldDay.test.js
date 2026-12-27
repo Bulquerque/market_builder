@@ -428,7 +428,7 @@ describe('a world\'s day (M1.4)', () => {
 
       const summary = runWorldDay(world, dayContext(game, world));
 
-      const wanted = Math.round(9 * (Math.log10(world.population.current) - 4));
+      const wanted = Math.round(game.getInternals().demand.tiers.basic.bread * (Math.log10(world.population.current) - 4));
       expect(summary.consumed.bread).toBe(5);
       expect(summary.shortages.bread).toBe(wanted - 5);
       expect(summary.consumed.clothing).toBeGreaterThan(0);

@@ -94,11 +94,11 @@ describe('pricing', () => {
     });
 
     test('basket goods hold at least idealStockDays of the population\'s demand (M1.4, D-77)', () => {
-      // 10^10.5 people: scale 6.5. Bread demand 58.5 a day (basic tier, M2.4), so 585 against a productivity term of 80.
+      // 10^10.5 people: scale 6.5. Bread demand 65 a day (basic tier, M2.7), so 650 against a productivity term of 80.
       const world = { ...createWorld({ productivity: { food: 8 } }), population: { current: 10 ** 10.5 } };
-      expect(pricingContext(world, 'bread', goodsData).idealStock).toBeCloseTo(585);
-      // Clothing (general, finished: a fixed 25) is wanted 3.25 a day, so 32.5.
-      expect(pricingContext(world, 'clothing', goodsData).idealStock).toBeCloseTo(32.5);
+      expect(pricingContext(world, 'bread', goodsData).idealStock).toBeCloseTo(650);
+      // Clothing (general, finished: a fixed 25) is wanted 9.75 a day, so 97.5.
+      expect(pricingContext(world, 'clothing', goodsData).idealStock).toBeCloseTo(97.5);
       // Raw goods are outside the basket (D-59) and keep their productivity term.
       expect(pricingContext(world, 'wheat', goodsData).idealStock).toBe(400);
       expect(pricingContext(world, 'cotton', goodsData).idealStock).toBe(400);

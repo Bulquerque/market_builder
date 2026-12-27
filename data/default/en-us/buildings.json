@@ -121,7 +121,7 @@
             "air": 0
          },
          "goods": {
-            "chemicals": 2
+            "chemicals": 0.2
          }
       }
    },
@@ -381,7 +381,7 @@
             "air": 0
          },
          "goods": {
-            "metalComponents": 0.5
+            "metalComponents": 0.05
          }
       }
    },

@@ -97,7 +97,7 @@ describe('the economy\'s daily steps (M1.4)', () => {
 
     runRecirculationStep({ game, day: 1, report });
 
-    expect(report.recirculation).toEqual({ paid: 600, collected: 0 });
+    expect(report.recirculation).toEqual({ paid: 1200, collected: 0 });
     expect(game.auditMoney().balanced).toBe(true);
   });
 });

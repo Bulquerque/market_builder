@@ -67,7 +67,7 @@ describe('retail (M2.4, D-63, D-68, D-115)', () => {
       const { world, ctx } = homeWith([]);
       setMarketStock(world, 'bread', 100);
       const buy = unitPrice(100, pricingContext(world, 'bread', ctx.goodsData, ctx.internals), 'buy');
-      expect(retailUnitPrice(world, 'bread', ctx)).toBe(Math.ceil(buy * 1.2));
+      expect(retailUnitPrice(world, 'bread', ctx)).toBe(Math.ceil(buy * ctx.internals.retail.priceMarkup));
       expect(retailUnitPrice({ marketState: null }, 'bread', ctx)).toBe(0);
     });
   });

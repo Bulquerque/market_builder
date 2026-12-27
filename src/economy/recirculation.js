@@ -16,7 +16,7 @@ const { getMoneyTuning, healthyWallet } = require('./wallets');
 
 /** Used when `game_internals.json` has no `recirculation` block. Keep in step with that file. */
 const DEFAULT_RECIRCULATION_TUNING = Object.freeze({
-  rate: 0.3
+  rate: 0.6
 });
 
 /**
@@ -24,7 +24,7 @@ const DEFAULT_RECIRCULATION_TUNING = Object.freeze({
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {{rate: number}} Recirculation tuning.
  * @example
- * getRecirculationTuning(game.getInternals()); // { rate: 0.3 }
+ * getRecirculationTuning(game.getInternals()); // { rate: 0.6 }
  */
 function getRecirculationTuning(internals = {}) {
   const rate = internals?.recirculation?.rate;
