@@ -213,6 +213,7 @@ When modifying code:
 7. Test both success and error paths
 8. Verify tests pass after changes
 9. Commit changes.
+10. If AI generated any part of a pull request, say so in its description.
 
 ## What NOT to Do (Anti-Patterns)
 

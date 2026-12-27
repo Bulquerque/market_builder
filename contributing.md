@@ -20,6 +20,8 @@ If you have a feature idea or discover a bug, please open an issue so we can dis
 6. Push changes to your fork
 7. Open a PR in our repository 
 
+**AI disclosure:** AI-generated pull requests are welcome, but must include a note in the description saying they are AI-generated.
+
 I want to give contributors as much credit as reasonably possible, so I may provide you feedback on your pull request instead of just merging and fixing the issues myself. That's meant to be helpful, but if it gets frustrating please let me know and I'll try to find another way to move it forward.
 
 If you have code the addresses an issue, please make a reference to the issue in a comment on your pull request so it is easy to see the connections. If you just want to refactor some code that is messier than it should be just go ahead and open a pull request when you're ready.
