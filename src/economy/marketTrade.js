@@ -38,6 +38,8 @@ function splitWhole(amount) {
  * @param {Object} [options={}] - Options.
  * @param {number} [options.budget=Infinity] - Most credits the payer may spend (factories keep a cash reserve,
  *   D-110).
+ * @param {number} [options.maxUnitPrice=Infinity] - Stop before a transaction priced above this (a Retail Center
+ *   buys to resell only below its retail price, M2.4).
  * @returns {{units: number, credits: number}} Units traded and credits paid.
  * @example
  * tradeWithMarket(world, 'wheat', 60, 'sell', company, REASONS.PRODUCTION_SALE, ctx); // { units: 60, credits: 216 }
@@ -48,6 +50,7 @@ function tradeWithMarket(world, goodName, units, side, counterparty, reason, ctx
   const payee = side === 'sell' ? counterparty : world;
   const stockChange = side === 'sell' ? 1 : -1;
   const budget = Number.isFinite(options.budget) ? Math.max(0, options.budget) : Infinity;
+  const maxUnitPrice = Number.isFinite(options.maxUnitPrice) ? options.maxUnitPrice : Infinity;
   let traded = 0;
   let credits = 0;
   while (traded < units) {
@@ -58,7 +61,7 @@ function tradeWithMarket(world, goodName, units, side, counterparty, reason, ctx
       : Math.min(size, marketRoom(priceCtx, world.getMarketStock(goodName), ctx.internals));
     if (size <= 0) break;
     const offer = quote(world, goodName, size, side, ctx.goodsData, ctx.internals);
-    if (!offer.success) break;
+    if (!offer.success || offer.unitPrice > maxUnitPrice) break;
     const spendable = Math.min(payer.getBalance(), budget - credits);
     const affordable = Math.min(size, Math.floor(spendable / offer.unitPrice));
     if (affordable <= 0) break;

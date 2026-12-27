@@ -24,8 +24,10 @@ A unit's price depends on four things about the world and the good, plus the cur
 
 Ideal stock for general and military goods is fixed: 100 for raw goods, 50 intermediate, 25 finished. For
 other goods it is the productivity rating times 50 (raw), 20 (intermediate) or 10 (finished). For the goods
-in the daily basket (finished goods: bread and clothing for now), ideal stock is at least 10 days of the
-population's demand: a Farm World of 35 billion consumes about 13 bread a day, so it aims to hold about 130.
+in the daily basket (finished goods in three tiers, M2.4), ideal stock is at least 10 days of the population's
+demand: a Farm World of 35 billion buys about 58 bread a day, so it aims to hold about 580. Comfort and premium
+goods count only as far as the world's wallet health and class bring them in, so their ideal stock moves with the
+wallet.
 
 **The stock cap.** A market buys no more of a good once its stock reaches 3 times its ideal stock
 (`pricing.stockCapMultiple`). A sale that would go past it is refused with the room left. Raw goods have no
@@ -37,7 +39,9 @@ Since M1.4 stock changes without any trader:
 - **Production**: a Farm or Mine sells its output into its own world's market each day, at the price a
   trader selling it would get (in per-trade-limit chunks). The world's wallet pays its owner. It makes only
   what the wallet buys and the market has room for (the stock cap), and uses upkeep goods only for that share.
-- **Consumption**: the population consumes its basket of finished goods from stock. No money moves.
+- **Retail**: a company's Retail Centers sell part of the population's basket first, at a retail price the
+  world's wallet pays (M2.4); then built-in retail takes the rest of the basket from stock. No money moves for
+  that part: the market already paid for its stock.
 - **Drift**: each market short of a good brings in a quarter (`drift.rate`) of the gap below its ideal stock
   from the wider galaxy, at the market's own price, as an outside trader would sell it (the world pays its
   sell price). A bought-out market refills over days rather than at once. Drift never takes a surplus away:

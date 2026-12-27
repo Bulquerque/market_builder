@@ -198,6 +198,59 @@ describe('stockModal (M2.2)', () => {
     expect(document.getElementById('stock-action-message').textContent).toBe('Unable to update company stock');
   });
 
+  describe('the Retail tab (M2.4, D-119)', () => {
+    /**
+     * A retail tab state.
+     * @param {Object} [overrides={}] - Fields to replace.
+     * @returns {Object} `state.retail`.
+     */
+    function retailState(overrides = {}) {
+      return {
+        centerCount: 1,
+        sharePercent: 40,
+        hasLastDay: true,
+        goods: [
+          { goodName: 'bread', label: 'Bread', tier: 'basic', today: 58, wanted: 58, centers: 23, builtIn: 30, short: 5 },
+          { goodName: 'jewelry', label: 'Jewelry', tier: 'premium', today: 0, wanted: 0, centers: 0, builtIn: 0, short: 0 }
+        ],
+        centers: [{ id: 2, label: 'Retail Center', units: 23, fromMarket: 4, revenue: 1380, cost: 200 }],
+        ...overrides
+      };
+    }
+
+    test('starts hidden; its tab shows the basket by tier with the last day\'s sales and each center', async () => {
+      setupStockApi([stockState({ retail: retailState() })]);
+
+      await modalManager.openStockModal({ id: 3, name: 'Harvest' });
+
+      const panel = document.getElementById('stock-tab-retail');
+      expect(panel.classList.contains('hidden')).toBe(true);
+      document.querySelector('[role="tab"][data-tab="retail"]').click();
+      expect(panel.classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('stock-tab-stock').classList.contains('hidden')).toBe(true);
+
+      expect(document.getElementById('retail-help').textContent).toContain('40%');
+      const bread = document.querySelector('#retail-goods .retail-item[data-good="bread"]');
+      expect([...bread.children].map(cell => cell.textContent)).toEqual(['Basic', 'Bread', '58', '23', '30', '5']);
+      expect(document.querySelector('#retail-goods [data-good="jewelry"] .retail-tier').textContent).toBe('Premium');
+      expect(document.getElementById('retail-centers').textContent)
+        .toBe('Retail Center 2: sold 23 units for 1380 cr; 4 of them bought from the market for 200 cr');
+      expect(document.getElementById('retail-no-centers').classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('retail-day-note').classList.contains('hidden')).toBe(false);
+    });
+
+    test('before any day has run it shows today\'s demand only, and says when there is no Retail Center', async () => {
+      setupStockApi([stockState({ retail: retailState({ hasLastDay: false, centerCount: 0, centers: [] }) })]);
+
+      await modalManager.openStockModal({ id: 3, name: 'Harvest' });
+
+      const bread = document.querySelector('#retail-goods .retail-item[data-good="bread"]');
+      expect([...bread.children].map(cell => cell.textContent)).toEqual(['Basic', 'Bread', '58', '', '', '']);
+      expect(document.getElementById('retail-no-day').classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('retail-no-centers').classList.contains('hidden')).toBe(false);
+    });
+  });
+
   test('a refusal from the main process when opening is shown', async () => {
     setupStockApi([{ success: false, reason: 'Your company doesn\'t own this world' }]);
     await stockModal.openStockModal({ id: 1, name: 'Terra' });

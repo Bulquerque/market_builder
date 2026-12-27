@@ -812,6 +812,11 @@ describe('companyModal', () => {
       expect(messages.missingKeys).toEqual([]);
     });
 
+    test('a Retail Center shows its share of demand (M2.4, D-115)', async () => {
+      expect(await companyModal.formatBuildingBenefits({ storage: 50, retail: 40 }, messages.resolve))
+        .toBe('Storage +50 • Sells up to 40% of each good people buy here');
+    });
+
     test('says so when a building has no effects', async () => {
       expect(await companyModal.formatBuildingBenefits({}, messages.resolve)).toBe('No direct production bonuses');
     });

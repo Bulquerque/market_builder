@@ -165,8 +165,57 @@ function createTestRecipeContent() {
   };
 }
 
+/**
+ * The context the `worlds` daily step gives a world's day (`runWorldDay()`), for a world in a started game.
+ * @param {Object} game - Started game.
+ * @param {Object} world - Stellar object.
+ * @returns {Object} Day context: `{ money, galaxy, company, goodsData, buildingsData, recipes, internals }`, with
+ *   the world's owner as `company` (undefined for an Independent world).
+ * @example
+ * const summary = runWorldDay(world, createDayContext(game, world));
+ */
+function createDayContext(game, world) {
+  return {
+    money: game.getMoney(),
+    galaxy: game.getGalaxy(),
+    company: game.findCorporation(world.owner),
+    goodsData: game.getMarket().getGoodsData(),
+    buildingsData: game.getBuildingsData(),
+    recipes: game.getRecipes(),
+    internals: game.getInternals()
+  };
+}
+
+/**
+ * Set a market's stock of a good to an exact level.
+ * @param {Object} world - Stellar object with a market.
+ * @param {string} goodName - Good id.
+ * @param {number} units - Stock wanted.
+ * @returns {void}
+ * @example
+ * setMarketStock(world, 'bread', 0);
+ */
+function setMarketStock(world, goodName, units) {
+  world.adjustMarketStock(goodName, units - world.getMarketStock(goodName));
+}
+
+/**
+ * One building's result in a world day summary.
+ * @param {Object} summary - From `runWorldDay()`.
+ * @param {number} buildingId - Instance id.
+ * @returns {Object|undefined} The production entry.
+ * @example
+ * productionEntry(summary, 1).made; // 60
+ */
+function productionEntry(summary, buildingId) {
+  return summary.production.find((entry) => entry.buildingId === buildingId);
+}
+
 module.exports = {
   TEST_DATA_DIRECTORY,
+  productionEntry,
+  createDayContext,
+  setMarketStock,
   giveCredits,
   createTestGame,
   createTestPlayerData,

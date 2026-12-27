@@ -82,6 +82,8 @@ class StellarObject {
 
     // Finished building instances and the construction queue (D-60, D-73; src/buildings.js)
     this.buildings = new WorldBuildings();
+    // Yesterday's retail at a company world (M2.4, D-119): set by the daily cycle, shown in the retail panel
+    this.retailDay = null;
 
     // Combat/Defense: Counts of military assets (start at 0)
     this.fighters = 0;
@@ -154,6 +156,30 @@ class StellarObject {
    */
   [SET_BALANCE](value) {
     this.wallet = value;
+  }
+
+  /**
+   * The last day's retail at this world (M2.4, D-119): the basket wanted, what each Retail Center sold, and what
+   * built-in retail took from the market. Null until a day has run with a company here.
+   * @returns {{demand: Object<string, number>, centers: Object[], builtIn: Object<string, number>,
+   *   shortages: Object<string, number>}|null} The record.
+   * @example
+   * world.getRetailDay()?.builtIn.bread; // 35
+   */
+  getRetailDay() {
+    return this.retailDay;
+  }
+
+  /**
+   * Record the day's retail at this world. Only the daily cycle calls this (src/economy/worldDay.js).
+   * @param {{demand: Object<string, number>, centers: Object[], builtIn: Object<string, number>,
+   *   shortages: Object<string, number>}} record - What happened.
+   * @returns {void}
+   * @example
+   * world.setRetailDay({ demand: { bread: 58 }, centers: [], builtIn: { bread: 58 }, shortages: {} });
+   */
+  setRetailDay(record) {
+    this.retailDay = record && typeof record === 'object' ? record : null;
   }
 
   /**

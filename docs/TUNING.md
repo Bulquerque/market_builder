@@ -102,7 +102,7 @@ for each power of ten of its maximum population above 10^`limitFloorLog10`, so i
 Farm World 36, Earth-like 32, Metal World 24, Trading Post 11, Battle Station 8, Ice asteroid 3, an abandoned
 station none. The limit is worked out when a world is made and saved with it, so a change applies to new
 games only. Each building type also has its own limit, `maxPerWorld` in `buildings.json` (Farm and Mine 4,
-Factory 8, 1 when a type has none). A world's value includes 500 per building slot, so these values also set
+Factory 8, Retail Center 3, 1 when a type has none). A world's value includes 500 per building slot, so these values also set
 world values.
 
 | Key | Default | Units | Range | What changing it does |
@@ -121,7 +121,8 @@ market at the end of each day.
 | Building | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
 | Farm, Ranch, Mine, Well | 300 | tons each | 0-1000 | How much an extraction building lets its company hold, about 5 days of a Farm's output. Higher makes holding through a weak market free without a Warehouse; 0 means nothing is held until a Warehouse is built. |
-| Factory | 50 | tons each | 0-500 | Storage beside a Factory, kept small (D-106): a flour mill on a Farm World makes about 96 t of flour a day, so holding factory output needs a Warehouse. Goods the company's own buildings pass to its factories don't need room for the day. |
+| Factory | 50 | tons each | 0-500 | Storage beside a Factory, kept small (D-106): a flour mill on a Farm World makes about 19 t of flour a day (D-113), so a few days of held factory output needs a Warehouse. Goods the company's own buildings pass to its factories don't need room for the day. |
+| Retail Center | 50 | tons each | 0-500 | Storage beside a Retail Center (M2.4). It sells what is in stock, so this only matters for goods the company holds to sell later. |
 | Warehouse | 2000 | tons each | 500-10000 | What a Warehouse adds, about 33 days of a Farm's output, at 500 credits and 20 refinedMetal to build and 2 a day upkeep. Much higher (it was 10000) makes the limit meaningless; lower makes a second Warehouse (at most 2 per world) necessary for a chain's buffers. |
 
 ## Calendar (`calendar`)
@@ -153,7 +154,7 @@ credits, plus the goods in `operationCosts.goods`, bought from the world's marke
 loads, every made good's value is derived from its recipe: `markup` × (the inputs' values + the cost of one
 run), split evenly across the recipe's outputs and rounded up. A run's cost is the Factory's daily wages and
 energy (the `production` block) ÷ its runs a day at `referenceRating`; a Factory runs `manufactorUnits` ×
-rating ÷ 10 × `unitsPerRatePoint` times a day (15 at rating 5). Changing either key, or `wagePerStaff`,
+rating ÷ 10 × `unitsPerRatePoint` times a day (3 at rating 5 with `manufactorUnits` 1). Changing either key, or `wagePerStaff`,
 `energyUnitCost` or `unitsPerRatePoint`, re-prices every made good, compounding down long chains.
 
 | Key | Default | Units | Range | What changing it does |
@@ -173,22 +174,46 @@ make (D-112), so drift brings in inputs the company doesn't make there.
 
 | Key | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
-| `cashReserve` | 1000 | credits | 0-5000 | The default cash a company's factories keep back when buying inputs from the market (D-110); the player sets their own in the company window. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Higher leaves factories idle on thin cash; 0 lets input purchases spend the company down to nothing before wages are due. |
+| `cashReserve` | 1000 | credits | 0-5000 | The default cash a company's factories and Retail Centers keep back when buying from the market (D-110); the player sets their own in the company window. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Higher leaves factories idle on thin cash; 0 lets purchases spend the company down to nothing before wages are due. |
+
+A Factory's size is content, in `buildings.json` (D-113, M2.4):
+
+| Field | Default | Units | Range | What changing it does |
+|---|---|---|---|---|
+| `manufactorUnits` | 1 | capacity points | 1-5 | Runs a day = this × rating ÷ 10 × `unitsPerRatePoint`: a bakery on a Farm World runs 6 times, 60 bread, about what that world's people buy. It was 5 until M2.4, when a bakery made 300 bread against 13 wanted. Change it together with the Factory's `energy` (20) so a run's cost, and so every made good's value, stays put; higher alone makes made goods cheaper and lets one Factory swamp a world's demand. |
 
 ## Demand (`demand`)
 
-Each world's population consumes a daily basket of finished goods from its market (D-59, D-77). Planets feed
-themselves, so raw goods are never in it. Its demand for a good is the basket amount × the world's demand
-scale, max(0, log10(population) − 4): about 6.5 on a Farm World, 5.5 on an Earth-like world, and 0 to 0.25 on
-a Trading Post. Consumption moves no money; the population buys from its own market. Until factories (M2) the
-basket goods reach a market only through drift, which the world's wallet pays for. The amounts are
-provisional until M2's tuning. A world's Factories add to its demand for their inputs in pricing's ideal stock
-(see Factories), but not to what its population consumes.
+Each world's population buys a daily basket of finished goods (D-59, D-77, D-116), in three tiers: basic
+(bread, clothing, glassware), comfort (prepared meals, furniture, jackets) and premium (electronics, consumer
+goods, jewelry). Planets feed themselves, so raw goods are never in it. Its demand for a good is the amount ×
+the world's demand scale, max(0, log10(population) − 4) (about 6.5 on a Farm World, 5.5 on an Earth-like world,
+0 to 0.25 on a Trading Post) × the tier's factor there: the world class's weight for the tier × how far its
+wallet health (balance ÷ healthy wallet) has phased the tier in. Retail Centers sell first (`retail`); built-in
+retail covers the rest from market stock, with no money moving, since the market paid for its stock. Drift
+refills what's short, paid by the world's wallet. Provisional until M2.7's tuning. A world's Factories add to its
+demand for their inputs in pricing's ideal stock (see Factories), but not to what its population buys.
 
 | Key | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
-| `basket` | bread 2, clothing 0.5 | units per scale point per day, by good id | | What every world consumes. Raising an amount raises that good's price everywhere and what wallets spend on it; adding a good gives it demand on every world. Use real ids of finished goods from `goods.json`, never categories or raw goods. |
+| `tiers` | basic: bread 9, clothing 0.5, glassware 1; comfort: preparedMeals 1.5, furniture 1.5, jackets 0.7; premium: electronics 0.5, consumerGoods 0.5, jewelry 0.7 | units per scale point per day, by tier and good id | | Sized so a world wants about one Factory's output of a good (D-113): a Farm World wants about 58 bread, what one bakery there makes. Raising an amount raises that good's price everywhere and what wallets spend on it (more drift, so more money parked in the galaxy, see `recirculation`); adding a good gives it demand on every world. Use real ids of finished goods from `goods.json`, never categories or raw goods. |
+| `walletPhase` | comfort [0.5, 1], premium [1, 1.5] | wallet health, [from, to] | from 0-1.5, to above from | A tier isn't bought below `from` and is fully bought at `to`, linearly between; basic is always bought. A healthy wallet buys all its comfort goods and no premium ones. Lower values make poorer worlds buy dearer goods and spend their wallets faster. |
+| `classWeights` | Farm World 1/0.4/0.1, Earth-like 1/1/0.5, Metal World 1/0.6/0.3, Trading Post 1/1/1, Battle Station 1/0.5/0.2 | share of each tier (basic/comfort/premium), by class | 0-2 | Which classes buy which tiers; a class or tier not listed is 1. Lower a weight to keep a tier off a class's markets. |
 | `idealStockDays` | 10 | days of demand | 5-20 | A market's ideal stock of a basket good is at least this many days of its demand. Higher makes markets hold more, so prices react more slowly. |
+
+## Retail (`retail`, and `retail` in `buildings.json`)
+
+A company's Retail Center (M2.4, D-63, D-68, D-115) sells to its world's people before built-in retail: up to its
+`retail` share of each basket good wanted that day, from the company's stock at the world first (a Factory's
+output that day included), then from goods it buys from the local market while the market's price is below its
+own. Its price is the market's buy price × `priceMarkup`; the world's wallet pays the company. Retail sales of
+goods made on the world that day count toward money growth like production sold (D-117).
+
+| Key | Default | Units | Range | What changing it does |
+|---|---|---|---|---|
+| `priceMarkup` | 1.2 | × the market's buy price | 1.05-1.5 | A Retail Center's margin. At 1.2 a center alone pays back in about 23 days on a Farm World and 31 on an Earth-like world, and loses money on a Metal World or a Trading Post (tuning log 2026-12-27). Higher makes centers pay on smaller worlds and drains wallets faster; at 1 a center earns nothing on goods it buys and sells own goods only at the market's price. |
+| `retail` (buildings.json) | 40 | percent of each good's daily demand per center | 10-100 | How much of a world's demand one center serves; three serve it all at 34% or more. Higher makes one center enough; lower makes the second and third worth building. |
+| Retail Center upkeep (buildings.json) | 150 a day (staff 2000, energy 50) | credits a day | 50-300 | What keeps a center from paying everywhere (D-68): at 40 a day it paid back in 4 days. Lower makes centers pay on poorer worlds. |
 
 ## Drift (`drift`)
 
@@ -209,18 +234,20 @@ Keeps the closed economy from stalling. Drift and imports pay the galaxy for the
 recirculation pays it back. Each day the galaxy moves `rate` × the gap between its reserves and its target
 (`money.galaxyReserves`) to or from world wallets, split by each world's healthy wallet. It makes no new money:
 that is `moneyGrowth`. With drift bringing in every world's basket, the galaxy settles about (daily drift
-inflow ÷ `rate`) over its target: in the M1.7 runs about 118,000 at 0.1, leaving world wallets about 8% below
-where they started.
+inflow ÷ `rate`) over its target. M2.4's basket sends about 50,000 a day of drift to the galaxy: at 0.1 the
+galaxy held about 540,000 back and world wallets fell 41% in 60 days; at 0.3 they end about 13% down over 180
+days.
 
 | Key | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
-| `rate` | 0.1 | share of the gap per day | 0.02-0.3 | Lower lets money pool in the galaxy while world wallets drain and their prices fall (at 0.05 world wallets end 18% lower over 180 days); higher passes every swing straight to the worlds (at 0.2, 4% lower). |
+| `rate` | 0.3 | share of the gap per day | 0.02-0.5 | Raised from 0.1 in M2.4. Lower lets money pool in the galaxy while world wallets drain and their prices fall (at 0.1 with M2.4's basket, 41% lower in 60 days); higher passes every swing straight to the worlds. |
 
 ## Money growth (`moneyGrowth`)
 
 How the money supply grows with the economy (decisions D-54, D-74, D-76). Each day the galaxy is given the
-day's new money and pays it straight on to every world whose buildings sold production into its market (only
-output sold that day; company stock sold at the end of the day doesn't count, D-99):
+day's new money and pays it straight on to every world whose buildings sold production into its market or
+through a Retail Center (only output made and sold that day; company stock sold at the end of the day, and goods a
+Retail Center bought or the company hauled in, don't count, D-99, D-117):
 `salesShare` × those sales, at most `worldDailyCapShare` × its healthy wallet. The galaxy's own balance doesn't
 change, so recirculation is unaffected. Profits companies take out of wallets come back where the activity
 is, so busy worlds become richer markets; a world with no production gets nothing. Both values are

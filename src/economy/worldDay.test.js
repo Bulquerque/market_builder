@@ -1,40 +1,12 @@
 const { DEFAULT_DRIFT_TUNING, getDriftTuning, splitWhole, runWorldDay } = require('./worldDay');
 const { REASONS } = require('./money');
 const { pricingContext, quote } = require('../pricing');
-const { createTestGame } = require('../testFixtures');
+const { createTestGame, createDayContext: dayContext, setMarketStock: setStock } = require('../testFixtures');
 const { loadInternals } = require('../internals');
 const { grantBuilding } = require('../construction');
 
 /** The test universe's Farm World, owned by the player's company with one Farm (`createTestGame`). */
 const HOME_WORLD_ID = 3;
-
-/**
- * The context the `worlds` daily step gives a world.
- * @param {Object} game - Started game.
- * @param {Object} world - Stellar object.
- * @returns {Object} Day context.
- */
-function dayContext(game, world) {
-  return {
-    money: game.getMoney(),
-    galaxy: game.getGalaxy(),
-    company: game.findCorporation(world.owner),
-    goodsData: game.getMarket().getGoodsData(),
-    buildingsData: game.getBuildingsData(),
-    internals: game.getInternals()
-  };
-}
-
-/**
- * Set a market's stock of a good to an exact level.
- * @param {Object} world - Stellar object with a market.
- * @param {string} goodName - Good id.
- * @param {number} units - Stock wanted.
- * @returns {void}
- */
-function setStock(world, goodName, units) {
-  world.adjustMarketStock(goodName, units - world.getMarketStock(goodName));
-}
 
 /**
  * The day context with only one good, so drift trades that good alone and its credits can be checked exactly.
@@ -456,7 +428,7 @@ describe('a world\'s day (M1.4)', () => {
 
       const summary = runWorldDay(world, dayContext(game, world));
 
-      const wanted = Math.round(2 * (Math.log10(world.population.current) - 4));
+      const wanted = Math.round(9 * (Math.log10(world.population.current) - 4));
       expect(summary.consumed.bread).toBe(5);
       expect(summary.shortages.bread).toBe(wanted - 5);
       expect(summary.consumed.clothing).toBeGreaterThan(0);

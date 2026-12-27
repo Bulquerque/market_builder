@@ -94,8 +94,9 @@ function formatReport(result) {
   ).map((line) => `  ${line}`));
   lines.push('  * granted at the start; cost is what building it would have cost on day 0');
   lines.push('  full: days its market ended at the stock cap, buying no more of its product (D-79)');
-  lines.push('  inputs: what a Factory paid its market for inputs (M2.3); goods its own buildings supplied cost nothing');
-  lines.push('  (D-61), so in a chain the supplier earns nothing on them: read the world\'s net');
+  lines.push('  inputs: what a Factory paid its market for inputs (M2.3), or a Retail Center for goods it resold (M2.4);');
+  lines.push('  goods its own buildings supplied cost nothing (D-61), so in a chain the supplier earns nothing on them');
+  lines.push('  and a Retail Center earns the retail price on them: read the world\'s net');
 
   lines.push('', 'Worlds owned by companies');
   lines.push(...table(

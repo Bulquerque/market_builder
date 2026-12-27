@@ -1,74 +1,170 @@
 /**
- * What populations consume each day: a basket of finished goods scaled by the world's demand scale (D-59,
- * D-77). Raw goods are never in it: planets feed themselves, and raw goods only feed manufacturing chains.
- * Until factories (M2) the basket goods reach a market only through drift. The amounts are provisional until
- * M2's tuning (D-77).
+ * What populations consume each day: a basket of finished goods in three tiers (M2.4, D-59, D-116). Raw goods are
+ * never in it: planets feed themselves, and raw goods only feed manufacturing chains.
  *
- * A world's daily demand for a good is its basket amount × `demandScale(population)`, the same log scale that
- * sizes its healthy wallet. Factories add their own demand for their inputs (M2.3, `factoryDailyDemand()`), which
- * pricing counts in ideal stock so drift brings inputs in. Pure functions: callers pass the internals.
+ * A world's daily demand for a good is its amount per demand-scale point × `demandScale(population)` (the same log
+ * scale that sizes its healthy wallet) × its tier's factor there: the world class's weight for the tier
+ * (`classWeights`) × how far its wallet health (balance ÷ healthy wallet) has phased the tier in (`walletPhase`).
+ * The basic tier is always bought; comfort phases in as a wallet goes from half healthy to healthy, premium above
+ * healthy. Built-in retail and Retail Centers (src/economy/retail.js) sell this basket. Factories add their own
+ * demand for their inputs (M2.3, `factoryDailyDemand()`), which pricing counts in ideal stock so drift brings
+ * inputs in. Pure functions: callers pass the internals.
  */
 
-const { demandScale } = require('./wallets');
+const { demandScale, healthyWallet } = require('./wallets');
 const { recipeRating, runsPerDay } = require('../recipes');
 const { getProductionTuning } = require('./production');
 
-/** Used when `game_internals.json` has no `demand` block. Keep in step with that file. */
+/** The basket's tiers, from what every world buys to what only rich worlds buy (D-116). */
+const TIERS = Object.freeze(['basic', 'comfort', 'premium']);
+
+/** Used when `game_internals.json` has no `demand` block, key by key. Keep in step with that file. */
 const DEFAULT_DEMAND_TUNING = Object.freeze({
-  basket: Object.freeze({ bread: 2, clothing: 0.5 }),
+  tiers: Object.freeze({
+    basic: Object.freeze({ bread: 9, clothing: 0.5, glassware: 1 }),
+    comfort: Object.freeze({ preparedMeals: 1.5, furniture: 1.5, jackets: 0.7 }),
+    premium: Object.freeze({ electronics: 0.5, consumerGoods: 0.5, jewelry: 0.7 })
+  }),
+  walletPhase: Object.freeze({
+    comfort: Object.freeze([0.5, 1]),
+    premium: Object.freeze([1, 1.5])
+  }),
+  classWeights: Object.freeze({
+    'Farm World': Object.freeze({ basic: 1, comfort: 0.4, premium: 0.1 }),
+    'Earth-like': Object.freeze({ basic: 1, comfort: 1, premium: 0.5 }),
+    'Metal World': Object.freeze({ basic: 1, comfort: 0.6, premium: 0.3 }),
+    'Trading Post': Object.freeze({ basic: 1, comfort: 1, premium: 1 }),
+    'Battle Station': Object.freeze({ basic: 1, comfort: 0.5, premium: 0.2 })
+  }),
   idealStockDays: 10
 });
 
 /**
- * Read the demand tuning block, falling back to the defaults key by key. Basket entries that aren't positive
- * numbers are dropped.
- * @param {Object} [internals={}] - Parsed `game_internals.json`.
- * @returns {{basket: Object<string, number>, idealStockDays: number}} Demand tuning.
+ * Keep the entries of an object whose values are positive numbers (or, with `allowZero`, 0 or more).
+ * @param {Object} source - Values by key.
+ * @param {boolean} [allowZero=false] - Whether 0 is kept.
+ * @returns {Object<string, number>} The kept entries.
  * @example
- * const { basket } = getDemandTuning(game.getInternals()); // { bread: 2, clothing: 0.5 }
+ * positiveEntries({ bread: 9, water: 0, yeast: -1 }); // { bread: 9 }
+ */
+function positiveEntries(source, allowZero = false) {
+  const kept = {};
+  for (const [key, value] of Object.entries(source || {})) {
+    if (Number.isFinite(value) && (value > 0 || (allowZero && value === 0))) kept[key] = value;
+  }
+  return kept;
+}
+
+/**
+ * Read the demand tuning block, falling back to the defaults key by key: each tier's goods (amounts that aren't
+ * positive numbers are dropped), each phased tier's `[from, to]` wallet health, the class weights (0 or more) and
+ * `idealStockDays`. Also returns `basket`, every basket good's amount, and `tierOf`, each basket good's tier.
+ * @param {Object} [internals={}] - Parsed `game_internals.json`.
+ * @returns {{tiers: Object, walletPhase: Object, classWeights: Object, idealStockDays: number,
+ *   basket: Object<string, number>, tierOf: Object<string, string>}} Demand tuning.
+ * @example
+ * const { basket, tierOf } = getDemandTuning(game.getInternals()); // basket.bread: 9, tierOf.bread: 'basic'
  */
 function getDemandTuning(internals = {}) {
   const block = internals?.demand || {};
-  let basket = DEFAULT_DEMAND_TUNING.basket;
-  if (block.basket && typeof block.basket === 'object') {
-    basket = {};
-    for (const [goodName, amount] of Object.entries(block.basket)) {
-      if (Number.isFinite(amount) && amount > 0) {
-        basket[goodName] = amount;
-      }
+  const tiers = {};
+  const basket = {};
+  const tierOf = {};
+  for (const tier of TIERS) {
+    const given = block.tiers?.[tier];
+    tiers[tier] = given && typeof given === 'object' ? positiveEntries(given) : { ...DEFAULT_DEMAND_TUNING.tiers[tier] };
+    for (const [goodName, amount] of Object.entries(tiers[tier])) {
+      if (goodName in basket) continue;
+      basket[goodName] = amount;
+      tierOf[goodName] = tier;
     }
   }
+  const walletPhase = {};
+  for (const [tier, fallback] of Object.entries(DEFAULT_DEMAND_TUNING.walletPhase)) {
+    const given = block.walletPhase?.[tier];
+    const valid = Array.isArray(given) && given.length === 2 && given.every(Number.isFinite) && given[0] >= 0 &&
+      given[1] > given[0];
+    walletPhase[tier] = valid ? [given[0], given[1]] : [...fallback];
+  }
+  const classSource = block.classWeights && typeof block.classWeights === 'object'
+    ? block.classWeights
+    : DEFAULT_DEMAND_TUNING.classWeights;
+  const classWeights = {};
+  for (const [className, weights] of Object.entries(classSource)) {
+    classWeights[className] = positiveEntries(weights, true);
+  }
   return {
-    basket,
+    tiers,
+    walletPhase,
+    classWeights,
     idealStockDays: Number.isFinite(block.idealStockDays) && block.idealStockDays > 0
       ? block.idealStockDays
-      : DEFAULT_DEMAND_TUNING.idealStockDays
+      : DEFAULT_DEMAND_TUNING.idealStockDays,
+    basket,
+    tierOf
   };
 }
 
 /**
+ * A world's wallet health: its balance ÷ its healthy wallet. 1 for a world with no wallet or no healthy size (a
+ * bare test object, a world nobody lives on), so its tiers aren't phased out.
+ * @param {Object} world - Stellar object.
+ * @param {Object} [internals={}] - Parsed `game_internals.json`.
+ * @returns {number} 0 or more.
+ * @example
+ * walletHealth(farmWorld, internals); // 0.9 with 47,000 of a healthy 52,000
+ */
+function walletHealth(world, internals = {}) {
+  if (typeof world?.getBalance !== 'function') return 1;
+  const healthy = healthyWallet(world, internals);
+  return healthy > 0 ? Math.max(0, world.getBalance()) / healthy : 1;
+}
+
+/**
+ * How much of a tier a world buys, 0 to its class weight (D-116): the class weight (1 for a class not listed, or a
+ * tier the class doesn't list) × the tier's wallet phase (1 for the basic tier; for a phased tier, 0 below its
+ * `from` health rising linearly to 1 at `to`).
+ * @param {Object} world - Stellar object with `className`.
+ * @param {string} tier - 'basic', 'comfort' or 'premium'.
+ * @param {Object} [internals={}] - Parsed `game_internals.json`.
+ * @param {Object} [tuning] - `getDemandTuning(internals)`, when the caller has it.
+ * @returns {number} Tier factor, 0 or more.
+ * @example
+ * tierFactor(farmWorld, 'comfort', internals); // 0.4 on a Farm World with a healthy wallet
+ */
+function tierFactor(world, tier, internals = {}, tuning = getDemandTuning(internals)) {
+  const weight = tuning.classWeights[world?.className]?.[tier] ?? 1;
+  const phase = tuning.walletPhase[tier];
+  if (!phase || weight === 0) return weight;
+  const [from, to] = phase;
+  const share = Math.min(1, Math.max(0, (walletHealth(world, internals) - from) / (to - from)));
+  return weight * share;
+}
+
+/**
  * Units of a good a world's population wants each day, unrounded. 0 for goods outside the basket.
- * @param {Object} world - Stellar object with `population.current`.
+ * @param {Object} world - Stellar object with `population.current` and `className`.
  * @param {string} goodName - Good id.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {number} Daily demand.
  * @example
- * dailyDemand(farmWorld, 'bread', internals); // about 13 on a Farm World of 35 billion
+ * dailyDemand(farmWorld, 'bread', internals); // about 58 on a Farm World of 35 billion
  */
 function dailyDemand(world, goodName, internals = {}) {
-  const amount = getDemandTuning(internals).basket[goodName] || 0;
+  const tuning = getDemandTuning(internals);
+  const amount = tuning.basket[goodName] || 0;
   if (amount === 0) return 0;
-  return amount * demandScale(world?.population?.current);
+  return amount * demandScale(world?.population?.current) * tierFactor(world, tuning.tierOf[goodName], internals, tuning);
 }
 
 /**
- * Whole units of each basket good a world's population consumes today (rounded), leaving out goods it wants
- * none of.
- * @param {Object} world - Stellar object with `population.current`.
+ * Whole units of each basket good a world's population wants today (rounded), leaving out goods it wants none
+ * of.
+ * @param {Object} world - Stellar object with `population.current` and `className`.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {Object<string, number>} Units wanted, by good id.
  * @example
- * dailyBasket(farmWorld, internals); // { bread: 13, clothing: 3 }
+ * dailyBasket(farmWorld, internals); // { bread: 58, clothing: 3, glassware: 6, preparedMeals: 4, ... }
  */
 function dailyBasket(world, internals = {}) {
   const wanted = {};
@@ -79,6 +175,33 @@ function dailyBasket(world, internals = {}) {
     }
   }
   return wanted;
+}
+
+/**
+ * A world's basket by tier, for the retail panel (D-119): each tier's factor there and each of its goods' daily
+ * demand (unrounded) and amount per demand-scale point.
+ * @param {Object} world - Stellar object.
+ * @param {Object} [internals={}] - Parsed `game_internals.json`.
+ * @returns {{tier: string, factor: number, goods: {goodName: string, perPoint: number, demand: number}[]}[]}
+ *   One entry per tier, in TIERS order.
+ * @example
+ * basketByTier(farmWorld, internals)[0]; // { tier: 'basic', factor: 1, goods: [{ goodName: 'bread', ... }] }
+ */
+function basketByTier(world, internals = {}) {
+  const tuning = getDemandTuning(internals);
+  const scale = demandScale(world?.population?.current);
+  return TIERS.map((tier) => {
+    const factor = tierFactor(world, tier, internals, tuning);
+    return {
+      tier,
+      factor,
+      goods: Object.entries(tuning.tiers[tier]).map(([goodName, perPoint]) => ({
+        goodName,
+        perPoint,
+        demand: perPoint * scale * factor
+      }))
+    };
+  });
 }
 
 /**
@@ -153,10 +276,14 @@ function factoryDailyDemand(world, good, internals = {}) {
 }
 
 module.exports = {
+  TIERS,
   DEFAULT_DEMAND_TUNING,
   getDemandTuning,
+  walletHealth,
+  tierFactor,
   dailyDemand,
   dailyBasket,
+  basketByTier,
   factoryDailyUse,
   ownDailyCapacity,
   factoryDailyDemand

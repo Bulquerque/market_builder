@@ -103,15 +103,36 @@
   },
   "demand": {
     "comment": {
-      "_block": "What populations consume each day (src/economy/demand.js). Each world's daily demand for a good is its basket amount × the world's demand scale, max(0, log10(population) − 4): about 6.5 on a Farm World, 5.5 on an Earth-like world, 0 to 0.25 on a Trading Post. See docs/TUNING.md.",
-      "basket": "Units per demand-scale point per day, by good id (goods.json ids, never categories). The finished goods each world consumes from its market every day (D-59); consumption moves no money, since the population buys from its own market. Raw goods never belong here: planets feed themselves. Until factories (M2) these goods reach a market only through drift, paid from the world's wallet to the galaxy. At bread 2 a Farm World consumes about 13 bread a day. Provisional amounts until M2's tuning (D-77). Raising an amount raises that good's price everywhere and what wallets spend on it; adding a good gives it demand on every world.",
-      "idealStockDays": "Days of demand, more than 0. A market's ideal stock of a basket good is at least this many days of its demand (the productivity term and pricing.idealStockFloor still apply). At 10 a Farm World aims to hold about 130 bread. Range 5-20. Higher makes markets hold more, so prices react more slowly to production and consumption."
+      "_block": "What populations buy each day (src/economy/demand.js, M2.4, D-116). A basket of finished goods in three tiers; each world's daily demand for a good is its amount per demand-scale point × the world's demand scale, max(0, log10(population) − 4) (about 6.5 on a Farm World, 5.5 on an Earth-like world, 0 to 0.25 on a Trading Post) × its tier's factor there: the class weight × the wallet phase. Built-in retail and Retail Centers sell it (retail block). See docs/TUNING.md.",
+      "tiers": "Units per demand-scale point per day, by tier and good id (goods.json ids, never categories). basic is always bought; comfort and premium phase in with wallet health (walletPhase). Raw goods never belong here: planets feed themselves. Sized so a world wants about one Factory's output of a good (D-113): at bread 9 a Farm World wants about 58 bread a day, what one bakery there makes. Provisional until M2.7. Raising an amount raises that good's price everywhere and what wallets spend on it; adding a good gives it demand on every world.",
+      "walletPhase": "For comfort and premium, [from, to] wallet health (balance ÷ healthy wallet, money.walletPerDemandScale): the tier is not bought below from and fully bought at to, linearly between. comfort [0.5, 1] and premium [1, 1.5]: a world with a healthy wallet buys all its comfort goods and no premium ones. Lower values make poorer worlds buy dearer goods.",
+      "classWeights": "Per world class, the share of each tier it buys, 0 or more (1 for a class or tier not listed). Farm Worlds lean basic, Trading Posts buy every tier. Lower a weight to keep a tier off a class's markets.",
+      "idealStockDays": "Days of demand, more than 0. A market's ideal stock of a basket good is at least this many days of its demand (the productivity term and pricing.idealStockFloor still apply). At 10 a Farm World aims to hold about 580 bread. Range 5-20. Higher makes markets hold more, so prices react more slowly to production and consumption."
     },
-    "basket": {
-      "bread": 2,
-      "clothing": 0.5
+    "tiers": {
+      "basic": { "bread": 9, "clothing": 0.5, "glassware": 1 },
+      "comfort": { "preparedMeals": 1.5, "furniture": 1.5, "jackets": 0.7 },
+      "premium": { "electronics": 0.5, "consumerGoods": 0.5, "jewelry": 0.7 }
+    },
+    "walletPhase": {
+      "comfort": [0.5, 1],
+      "premium": [1, 1.5]
+    },
+    "classWeights": {
+      "Farm World": { "basic": 1, "comfort": 0.4, "premium": 0.1 },
+      "Earth-like": { "basic": 1, "comfort": 1, "premium": 0.5 },
+      "Metal World": { "basic": 1, "comfort": 0.6, "premium": 0.3 },
+      "Trading Post": { "basic": 1, "comfort": 1, "premium": 1 },
+      "Battle Station": { "basic": 1, "comfort": 0.5, "premium": 0.2 }
     },
     "idealStockDays": 10
+  },
+  "retail": {
+    "comment": {
+      "_block": "Retail (src/economy/retail.js, M2.4, D-63, D-68, D-115). Every world with a market sells its population's basket (demand block) from market stock (built-in retail; no money moves, the market already paid for its stock). A company's Retail Center sells first: each serves up to its buildings.json retail share (percent) of each basket good's demand that day, from the company's stock at the world, then from goods it buys from the local market, at a retail price; the world's wallet pays the company. See docs/TUNING.md.",
+      "priceMarkup": "Multiplier, more than 1: a Retail Center's price is the market's buy price (what a trader pays) × this. At 1.2 bread the market sells at 50 retails at 60. A Retail Center buys from the market to resell only while the market's price is below its retail price. Range 1.05-1.5. Higher makes Retail Centers pay on smaller worlds and drains wallets faster; at 1 a center earns nothing on goods it buys and sells own goods only at the market's price."
+    },
+    "priceMarkup": 1.2
   },
   "drift": {
     "comment": {
@@ -123,9 +144,9 @@
   "recirculation": {
     "comment": {
       "_block": "Keeps the closed economy from stalling (src/economy/recirculation.js). Each day the galaxy moves a share of the gap between its reserves and its target (money.galaxyReserves) to or from world wallets, split by each world's healthy wallet. Drift and imports pay the galaxy for the goods worlds bring in, and this pays it back. New money is not made here but by moneyGrowth. See docs/TUNING.md.",
-      "rate": "Share of the gap per day, more than 0 and at most 1. At 0.1 a galaxy 50,000 over its target pays out 5,000 that day. Range 0.02-0.3. Lower lets money pool in the galaxy while world wallets drain and their prices fall; higher passes every swing straight to the worlds."
+      "rate": "Share of the gap per day, more than 0 and at most 1. At 0.3 a galaxy 50,000 over its target pays out 15,000 that day. Range 0.02-0.5. Raised from 0.1 in M2.4: the finished-goods basket sends about 50,000 a day of drift to the galaxy, and at 0.1 the galaxy held about 540,000 back, draining world wallets 41% in 60 days; at 0.3 they end about 13% down over 180 days. Lower lets money pool in the galaxy while world wallets drain and their prices fall; higher passes every swing straight to the worlds."
     },
-    "rate": 0.1
+    "rate": 0.3
   },
   "moneyGrowth": {
     "comment": {

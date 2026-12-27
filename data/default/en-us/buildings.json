@@ -183,7 +183,7 @@
       "cannonBurstEnergy": 0,
       "bankSavings": 0,
       "bankLoans": 0,
-      "manufactorUnits": 5,
+      "manufactorUnits": 1,
       "farming": 0,
       "mining": 0,
       "recycling": 0,
@@ -199,10 +199,53 @@
       },
       "operationCosts": {
          "staff": 5,
-         "energy": 100,
+         "energy": 20,
          "pollution": {
             "water": 5,
             "air": 10
+         },
+         "goods": {}
+      }
+   },
+   "Retail Center": {
+      "label": "Retail Center",
+      "buildable": true,
+      "maxPerWorld": 3,
+      "value": 8000,
+      "image": "images/buildings/warehouse.jpg",
+      "storage": 50,
+      "retail": 40,
+      "energyStorage": 0,
+      "shieldsMaxCharge": 0,
+      "shieldsChargeRate": 0,
+      "shieldsChargeEnergy": 0,
+      "cannonBurstOutput": [
+         0,
+         0
+      ],
+      "cannonBurstEnergy": 0,
+      "bankSavings": 0,
+      "bankLoans": 0,
+      "manufactorUnits": 0,
+      "farming": 0,
+      "mining": 0,
+      "recycling": 0,
+      "waterPurification": 0,
+      "airPurification": 0,
+      "buildCost": {
+         "ticks": 10,
+         "credits": 1500,
+         "goods": {
+            "refinedMetal": 10,
+            "lumber": 10
+         }
+      },
+      "operationCosts": {
+         "staff": 2000,
+         "energy": 50,
+         "pollution": {
+            "water": 1,
+            "air": 1
          },
          "goods": {}
       }

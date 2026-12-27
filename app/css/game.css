@@ -917,6 +917,19 @@
   padding: 6px 10px;
 }
 
+/* The retail tab's table (M2.4): tier, good, wanted today, then the last day's split */
+.retail-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr 1fr 1fr 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+}
+
+.retail-item {
+  border-bottom: 1px solid #2d3748;
+}
+
 #stock-buildings .market-full {
   color: #f6ad55;
 }

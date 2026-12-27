@@ -174,6 +174,22 @@ describe('persistence', () => {
       expect(getSaveData(loaded)).toEqual(getSaveData(game));
     });
 
+    test('a world\'s last retail day round-trips, and a save without one loads with none (M2.4, D-119)', () => {
+      const game = createSavedGameFixture();
+      const world = game.findStellarObject(game.getPlayer().corporation.getHomeWorldId());
+      const record = { demand: { bread: 58 }, centers: [{ buildingId: 2, sold: { bread: 23 }, fromStock: { bread: 23 },
+        fromMarket: {}, revenue: 1380, cost: 0 }], builtIn: { bread: 35 }, shortages: {} };
+      world.setRetailDay(record);
+
+      const loaded = roundTrip(game);
+      expect(loaded.findStellarObject(world.id).getRetailDay()).toEqual(record);
+
+      const data = getSaveData(game);
+      const saved = data.universe.stellarObjects.find(object => object.id === world.id);
+      delete saved.retailDay;
+      expect(loadGame(data).findStellarObject(world.id).getRetailDay()).toBeNull();
+    });
+
     test('building credits a world has spent stay spent after a load', () => {
       const game = createSavedGameFixture();
       const station = game.findStellarObject(2);

@@ -125,7 +125,31 @@
     }
   }
 
+  /**
+   * Show one tab of a tabbed panel: under `root`, each `[role="tab"]` button with a `data-tab` gets
+   * `aria-selected` and a tab stop only when it names `tabName`, and each `[role="tabpanel"]` with a
+   * `data-tab-panel` is hidden unless it names `tabName`.
+   * @param {ParentNode} root - Element holding the tabs and their panels.
+   * @param {string} tabName - The tab to show.
+   * @returns {void}
+   * @example
+   * // <button role="tab" data-tab="retail"></button> ... <div role="tabpanel" data-tab-panel="retail"></div>
+   * window.gameHelpers.selectTab(modalBody, 'retail');
+   */
+  function selectTab(root, tabName) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('[role="tab"][data-tab]').forEach((button) => {
+      const active = button.dataset.tab === tabName;
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+      button.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    root.querySelectorAll('[role="tabpanel"][data-tab-panel]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.tabPanel !== tabName);
+    });
+  }
+
   const api = {
+    selectTab,
     resolveMessageText,
     calculateCargoMass,
     calculateHoldMass,

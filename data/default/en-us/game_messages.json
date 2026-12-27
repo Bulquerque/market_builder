@@ -164,7 +164,7 @@
     "notices": {
       "construction_complete": "Construction of {buildingLabel} finished at {objectName}."
     },
-    "day_summary_factories": "Day {dayOfWeek} · Week {week}: your worlds earned {revenue} cr in sales, paid {inputs} cr for factory inputs and {upkeep} cr in upkeep (net {net} cr)."
+    "day_summary_factories": "Day {dayOfWeek} · Week {week}: your worlds earned {revenue} cr in sales, paid {inputs} cr for factory inputs and goods to resell, and {upkeep} cr in upkeep (net {net} cr)."
   },
   "passengers": {
     "stellar_object_missing": "Stellar object not found",
@@ -319,6 +319,7 @@
         "savings_rate": "Savings Rate +{amount}%",
         "loan_capacity": "Loan Capacity +{amount}",
         "factory_units": "Factory Units +{amount}",
+        "retail": "Sells up to {amount}% of each good people buy here",
         "farming": "Farming +{amount}",
         "mining": "Mining +{amount}",
         "recycling": "Recycling +{amount}",
@@ -356,6 +357,29 @@
     "buildings_heading": "Buildings",
     "building_line": "{buildingType} {buildingId}: {productLabel}",
     "no_recipe": "no recipe yet",
+    "tabs": {
+      "stock": "Stock",
+      "retail": "Retail"
+    },
+    "retail": {
+      "help": "Every day this world's people buy the goods below. Your Retail Centers sell first, each up to {share}% of each good: from your stock here, then goods they buy from the market. The market covers the rest.",
+      "tier_heading": "Tier",
+      "good_heading": "Good",
+      "today_heading": "Wanted today",
+      "centers_heading": "Your Retail Centers",
+      "builtin_heading": "Market",
+      "short_heading": "Short",
+      "tiers": {
+        "basic": "Basic",
+        "comfort": "Comfort",
+        "premium": "Premium"
+      },
+      "last_day_note": "The last three columns are the last day's sales.",
+      "no_last_day": "No day has run here yet, so there are no sales to show.",
+      "centers_list_heading": "Retail Centers",
+      "center_line": "{label} {id}: sold {units} units for {revenue} cr; {fromMarket} of them bought from the market for {cost} cr",
+      "no_centers": "No Retail Center here. Build one from the Buildings menu to sell to this world's people."
+    },
     "market_full": "{buildingType} {buildingId} ({productLabel}): the market is full, so output that isn't held isn't made",
     "results": {
       "loaded": "Loaded {quantity} {goodName} from {companyName} stock at {objectName}",

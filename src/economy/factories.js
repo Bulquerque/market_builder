@@ -147,17 +147,22 @@ function storesFirst(world, company, goodName) {
  * and `marketTakes()`. Its inputs then become own needs for the stages before it.
  * @param {Object} world - Stellar object with buildings.
  * @param {Object} ctx - Day context with `company`, `recipes`, `buildingsData`, `goodsData`, `internals`.
+ * @param {Object<string, number>} [ownDemand={}] - Other own consumers' units by good id, such as what the
+ *   world's Retail Centers can sell today (M2.4); factories plan to make them.
  * @returns {{factories: Object[], need: Object<string, number>}} Factories in stage order (`instance`,
  *   `buildingData`, `recipe`, `stage`, `capacity`, `planned`, `toOwn` by output), and what own consumers still
  *   need by good id once the company's stock is counted (positive amounts are for extraction to supply).
  * @example
  * const { factories, need } = planFactories(world, ctx); // need.wheat: 60 with a flour mill by a Farm
  */
-function planFactories(world, ctx) {
+function planFactories(world, ctx, ownDemand = {}) {
   const company = ctx.company;
   const need = {};
   for (const [goodName, units] of Object.entries(company.getStockAt(world.id))) {
     need[goodName] = -units;
+  }
+  for (const [goodName, units] of Object.entries(ownDemand)) {
+    need[goodName] = (need[goodName] || 0) + units;
   }
   const factories = [];
   for (const instance of world.buildings.list()) {
