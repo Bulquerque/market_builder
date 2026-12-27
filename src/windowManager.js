@@ -8,6 +8,7 @@ const { registerCompanyHandlers } = require('./ipc/companyHandlers');
 const { registerTimeHandlers } = require('./ipc/timeHandlers');
 const { registerStockHandlers } = require('./ipc/stockHandlers');
 const { sellCompanyCargo } = require('./stockActions');
+const { companyCashReserve } = require('./economy/factoryTuning');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -62,7 +63,11 @@ function registerIpcHandlers(dependencies) {
     const game = getCurrentGame();
     // Company stock counts at its world's market price (M2.2)
     const priceStock = typeof game?.getStockPricer === 'function' ? game.getStockPricer() : undefined;
-    return corporation.getCompanyManagementState(game?.getUniverse(), {}, priceStock);
+    return {
+      ...corporation.getCompanyManagementState(game?.getUniverse(), {}, priceStock),
+      // What factories keep back from buying inputs, the tuning default until the player sets one (D-110)
+      factoryCashReserve: companyCashReserve(corporation, game?.getInternals?.())
+    };
   }
 
   /**

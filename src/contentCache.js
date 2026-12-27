@@ -2,7 +2,19 @@ const fs = require('fs');
 const path = require('path');
 const { createLogger } = require('./logger');
 
-const logger = createLogger('ContentCache');
+let logger = null;
+
+/**
+ * The module's logger, created on first use: pricing reaches this module through recipes (M2.3), so creating it
+ * at load would run before callers (and tests) have set up logging.
+ * @returns {Object} Scoped logger.
+ * @example
+ * getLogger().error('Failed to load content file');
+ */
+function getLogger() {
+  logger = logger || createLogger('ContentCache');
+  return logger;
+}
 
 const DEFAULT_DATA_DIRECTORY = 'data/default/en-us';
 
@@ -74,7 +86,7 @@ function loadContent(fileName, dataDirectory = DEFAULT_DATA_DIRECTORY) {
     contentCache.set(contentPath, parsed);
     return parsed;
   } catch (error) {
-    logger.error(`Failed to load content file ${contentPath}:`, error);
+    getLogger().error(`Failed to load content file ${contentPath}:`, error);
     // Negative-cache so a missing file is not retried on every tick
     contentCache.set(contentPath, null);
     return {};

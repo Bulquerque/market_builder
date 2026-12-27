@@ -83,22 +83,25 @@ function formatReport(result) {
     lines.push(`  day ${failure.day} ${failure.check}: ${failure.detail}`);
   }
 
-  lines.push('', 'Buildings (net = revenue - upkeep; payback = cost / daily net)');
+  lines.push('', 'Buildings (net = revenue - upkeep - inputs; payback = cost / daily net)');
   lines.push(...table(
-    ['world', 'id', 'type', 'copy', 'makes', 'cost', 'revenue', 'upkeep', 'net', 'sold', 'full', 'net/day',
-      'late/day', 'payback'],
+    ['world', 'id', 'type', 'copy', 'makes', 'cost', 'revenue', 'upkeep', 'inputs', 'net', 'sold', 'full',
+      'net/day', 'late/day', 'payback'],
     summary.buildings.map((row) => [row.worldName, row.buildingId, row.type, row.copy, row.products.join('/') || '-',
       row.cost === null ? null : `${formatNumber(row.cost)}${row.granted ? '*' : ''}`, row.revenue, row.upkeep,
-      row.net, row.sellThrough, row.fullDays === null ? '-' : `${row.fullDays}d`, row.dailyNet, row.lateDailyNet,
+      row.inputs ?? 0, row.net, row.sellThrough, row.fullDays === null ? '-' : `${row.fullDays}d`, row.dailyNet, row.lateDailyNet,
       row.paybackDays === null ? 'never' : `${row.paybackDays}d`])
   ).map((line) => `  ${line}`));
   lines.push('  * granted at the start; cost is what building it would have cost on day 0');
   lines.push('  full: days its market ended at the stock cap, buying no more of its product (D-79)');
+  lines.push('  inputs: what a Factory paid its market for inputs (M2.3); goods its own buildings supplied cost nothing');
+  lines.push('  (D-61), so in a chain the supplier earns nothing on them: read the world\'s net');
 
   lines.push('', 'Worlds owned by companies');
   lines.push(...table(
-    ['world', 'owner', 'revenue', 'upkeep', 'net', 'net/day', 'growth paid', 'wallet start → end (low..high)'],
-    summary.worlds.map((row) => [row.worldName, row.owner, row.revenue, row.upkeep, row.net, row.dailyNet,
+    ['world', 'owner', 'revenue', 'upkeep', 'inputs', 'net', 'net/day', 'growth paid',
+      'wallet start → end (low..high)'],
+    summary.worlds.map((row) => [row.worldName, row.owner, row.revenue, row.upkeep, row.inputs ?? 0, row.net, row.dailyNet,
       row.growth, formatRange(row.walletRange)])
   ).map((line) => `  ${line}`));
 

@@ -7,6 +7,7 @@ const { getLocalizedGameMessage } = require('./gameMessages');
 const { createLogger } = require('./logger');
 const { loadContent } = require('./contentCache');
 const { loadInternals } = require('./internals');
+const { loadRecipes } = require('./recipes');
 const { loadPassengers, unloadPassengers } = require('./passengers');
 const navigation = require('./navigation');
 const construction = require('./construction');
@@ -658,6 +659,16 @@ class Game {
    */
   getBuildingsData() {
     return loadContent('buildings', this.getDataDirectory());
+  }
+
+  /**
+   * Load the recipes Factories run (M2.3) from the configured data directory.
+   * @returns {Object} Recipes keyed by id (recipes.json), deep-frozen.
+   * @example
+   * const flour = game.getRecipes().flour; // { building: 'Factory', inputs: { wheat: 4 }, ... }
+   */
+  getRecipes() {
+    return loadRecipes(this.getDataDirectory());
   }
 
   /**

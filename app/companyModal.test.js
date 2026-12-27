@@ -266,6 +266,29 @@ describe('companyModal', () => {
       expect(mockApi.invoke).toHaveBeenCalledWith('get-company-management-state', { companyName: 'Trade Guild' });
     });
 
+    test('the factory cash reserve shows the company\'s figure, and Set Reserve sends a new one (M2.3, D-110)', async () => {
+      mockCompanyApi(createCompanyState({ factoryCashReserve: 1000 }));
+      await companyModal.openCompanyManagementModal('Trade Guild');
+      const input = document.getElementById('company-factory-reserve-input');
+      expect(input.value).toBe('1000');
+      expect(document.getElementById('company-factory-reserve-label').textContent).toBe('Factory Cash Reserve:');
+      mockApi.invoke.mockImplementation(async (channel) => {
+        if (channel === 'set-company-cash-reserve') {
+          return { success: true, message: 'Trade Guild\'s factories will keep 2500 cr back when buying inputs.' };
+        }
+        if (channel === 'get-company-management-state') return createCompanyState({ factoryCashReserve: 2500 });
+        return { success: true };
+      });
+
+      input.value = '2500';
+      document.getElementById('set-company-factory-reserve-btn').click();
+      await flush();
+
+      expect(mockApi.invoke).toHaveBeenCalledWith('set-company-cash-reserve', { companyName: 'Trade Guild', amount: '2500' });
+      expectStatus('Trade Guild\'s factories will keep 2500 cr back when buying inputs.', false);
+      expect(input.value).toBe('2500');
+    });
+
     test('the status line starts hidden, and an invest refused then accepted switches its style', async () => {
       mockCompanyApi(createCompanyState());
       await companyModal.openCompanyManagementModal('Trade Guild');
@@ -641,6 +664,63 @@ describe('companyModal', () => {
 
         expect(select.value).toBe('metalOre');
         expect(select.disabled).toBe(true);
+      });
+
+      const recipeOf = (goodName, label, inputs, outputs, perDay) => ({
+        goodName,
+        label,
+        recipe: { inputs, outputs, runsPerDay: 30, perDay }
+      });
+      const factory = {
+        ...mine,
+        type: 'Factory',
+        label: 'Factory',
+        products: [
+          recipeOf('flour', 'Mill wheat into flour', [{ goodName: 'wheat', label: 'Wheat', quantity: 4 }],
+            [{ goodName: 'flour', label: 'Flour', quantity: 4 }], 1150),
+          recipeOf('lumber', 'Saw wood into lumber', [{ goodName: 'wood', label: 'Wood', quantity: 4 }],
+            [{ goodName: 'lumber', label: 'Lumber', quantity: 4 }], -40)
+        ],
+        count: 2,
+        maxPerWorld: 8,
+        instances: [
+          { id: 2, number: 1, product: 'lumber', built: true, ticksRemaining: 0 },
+          { id: 3, number: 2, product: null, built: true, ticksRemaining: 0 }
+        ]
+      };
+
+      test('a Factory picks a recipe and shows what it uses, makes and earns here (M2.3)', async () => {
+        window.navigationHandlers = { handleBuild: jest.fn() };
+        await companyModal.openBuildingsModal(world, [factory]);
+        const item = document.querySelector('#buildings-list .building-item');
+        const select = item.querySelector('.building-product-select');
+        const details = item.querySelector('.building-recipe-details');
+
+        expect(item.querySelector('.building-product span').textContent).toBe('Recipe for a new one:');
+        expect([...select.options].map(option => option.textContent))
+          .toEqual(['Mill wheat into flour', 'Saw wood into lumber']);
+        expect(details.classList.contains('hidden')).toBe(false);
+        expect(details.textContent).toContain('Uses 4 Wheat; makes 4 Flour. 30 runs a day here, about 1,150 cr a day');
+
+        select.value = 'lumber';
+        select.dispatchEvent(new Event('change'));
+        await flush();
+        expect(details.textContent).toContain('Uses 4 Wood; makes 4 Lumber');
+
+        item.querySelector('.building-build-btn').click();
+        expect(window.navigationHandlers.handleBuild).toHaveBeenCalledWith('Factory', 'Factory', 'lumber');
+        expect(messages.missingKeys).toEqual([]);
+      });
+
+      test('each Factory row shows its recipe, or says it has none yet (M2.3)', async () => {
+        await companyModal.openBuildingsModal(world, [factory]);
+        const rows = document.querySelectorAll('#buildings-list .building-instance');
+
+        expect(rows[0].querySelector('.building-instance-product span').textContent).toBe('Recipe:');
+        expect(rows[0].querySelector('.building-instance-select').value).toBe('lumber');
+        expect(rows[0].querySelector('.building-instance-recipe').textContent).toContain('Uses 4 Wood');
+        expect(rows[1].querySelector('.building-instance-status').textContent).toBe('No recipe yet: pick one and Switch.');
+        expect(rows[1].querySelector('.building-instance-switch').classList.contains('hidden')).toBe(false);
       });
 
       test('a building that makes nothing has no picker', async () => {

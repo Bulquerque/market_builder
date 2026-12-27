@@ -121,7 +121,7 @@ market at the end of each day.
 | Building | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
 | Farm, Ranch, Mine, Well | 300 | tons each | 0-1000 | How much an extraction building lets its company hold, about 5 days of a Farm's output. Higher makes holding through a weak market free without a Warehouse; 0 means nothing is held until a Warehouse is built. |
-| Factory | 50 | tons each | 0-500 | Storage beside a Factory; M2.3 revisits it with factory inputs. |
+| Factory | 50 | tons each | 0-500 | Storage beside a Factory, kept small (D-106): a flour mill on a Farm World makes about 96 t of flour a day, so holding factory output needs a Warehouse. Goods the company's own buildings pass to its factories don't need room for the day. |
 | Warehouse | 2000 | tons each | 500-10000 | What a Warehouse adds, about 33 days of a Farm's output, at 500 credits and 20 refinedMetal to build and 2 a day upkeep. Much higher (it was 10000) makes the limit meaningless; lower makes a second Warehouse (at most 2 per world) necessary for a chain's buffers. |
 
 ## Calendar (`calendar`)
@@ -161,6 +161,20 @@ rating ÷ 10 × `unitsPerRatePoint` times a day (15 at rating 5). Changing eithe
 | `markup` | 1.9 | × a run's costs | 1.85-2.5 | How much each stage adds. At ideal stock a market pays sellers 0.65 of a good's price, so a factory buying inputs and selling output through markets earns 0.65 × this × its costs: 1.235 at 1.9. Below about 1.85 recipes stop clearing 1.2 × their costs and the content test fails. Higher makes long chains dear fast: consumer goods go from about 3,000 at 1.9 to about 5,000 at 2.2. |
 | `referenceRating` | 5 | world rating, 1-10 | 3-7 | The rating a run's cost is worked out at. Lower means fewer runs a day, so each run carries more of the Factory's upkeep and cheap goods (flour, glass) get dearer; higher does the opposite. Deep goods barely notice: their inputs dwarf the run cost. |
 
+## Factories (`factories`)
+
+A Factory runs the recipe it was set to (picked at build, switchable, M2.3). Each day it runs as often as its
+capacity (`manufactorUnits` × the world's rating in the recipe's category ÷ 10 × `unitsPerRatePoint`), its
+inputs and the takers for its output allow: own factories that use the output, storage if held, then what the
+market buys. Inputs come from the company's stock at the world first, including what its own extraction made
+that day (no money moves, D-61), then are bought from the world's market. Factory inputs at a world are never sold
+overnight (D-108). A world's ideal stock of a good counts what its Factories use beyond what its own buildings can
+make (D-112), so drift brings in inputs the company doesn't make there.
+
+| Key | Default | Units | Range | What changing it does |
+|---|---|---|---|---|
+| `cashReserve` | 1000 | credits | 0-5000 | The default cash a company's factories keep back when buying inputs from the market (D-110); the player sets their own in the company window. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Higher leaves factories idle on thin cash; 0 lets input purchases spend the company down to nothing before wages are due. |
+
 ## Demand (`demand`)
 
 Each world's population consumes a daily basket of finished goods from its market (D-59, D-77). Planets feed
@@ -168,7 +182,8 @@ themselves, so raw goods are never in it. Its demand for a good is the basket am
 scale, max(0, log10(population) − 4): about 6.5 on a Farm World, 5.5 on an Earth-like world, and 0 to 0.25 on
 a Trading Post. Consumption moves no money; the population buys from its own market. Until factories (M2) the
 basket goods reach a market only through drift, which the world's wallet pays for. The amounts are
-provisional until M2's tuning.
+provisional until M2's tuning. A world's Factories add to its demand for their inputs in pricing's ideal stock
+(see Factories), but not to what its population consumes.
 
 | Key | Default | Units | Range | What changing it does |
 |---|---|---|---|---|

@@ -39,6 +39,34 @@ class Corporation {
     this.loans = [];
     this.nextLoanId = 1;
     this.homeWorldId = null; // Stellar object id of the company's home world, set by the starting package
+    // Cash factories keep back from buying inputs (M2.3, D-110); null means the tuning default
+    this.factoryCashReserve = null;
+  }
+
+  /**
+   * The cash the company's factories keep back from buying inputs (D-110): the player's setting, or the default.
+   * @param {number} [defaultReserve=0] - The tuning default (`factories.cashReserve`), used when none is set.
+   * @returns {number} Whole credits.
+   * @example
+   * company.getFactoryCashReserve(1000); // 1000 until the player sets one
+   */
+  getFactoryCashReserve(defaultReserve = 0) {
+    return this.factoryCashReserve ?? defaultReserve;
+  }
+
+  /**
+   * Set the cash the company's factories keep back from buying inputs (D-110).
+   * @param {number|null} credits - Whole credits, 0 or more; null to go back to the tuning default.
+   * @returns {void}
+   * @throws {TypeError} When credits is neither a non-negative integer nor null.
+   * @example
+   * company.setFactoryCashReserve(2500);
+   */
+  setFactoryCashReserve(credits) {
+    if (credits !== null && !(Number.isInteger(credits) && credits >= 0)) {
+      throw new TypeError('factoryCashReserve must be a non-negative integer or null');
+    }
+    this.factoryCashReserve = credits;
   }
 
   /**

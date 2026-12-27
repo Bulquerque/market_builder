@@ -7,6 +7,7 @@ const {
 } = require('./stockActions');
 const { REASONS } = require('./economy/money');
 const { createTestGame, landPlayerAt } = require('./testFixtures');
+const { grantBuilding } = require('./construction');
 
 /** The test universe's Farm World, owned by the player's company with one Farm (id 1, storage 300). */
 const HOME_WORLD_ID = 3;
@@ -73,6 +74,35 @@ describe('company stock actions (M2.2)', () => {
       expect(state.goods.find(good => good.goodName === 'wood')).toEqual(expect.objectContaining({ companyCargo: 5 }));
       expect(state.goods.find(good => good.goodName === 'chemicals')).toEqual(expect.objectContaining({ playerCargo: 2 }));
       expect(state.buildings).toEqual([expect.objectContaining({ id: 1, type: 'Farm', product: 'wheat', marketFull: false })]);
+    });
+
+    test('lists a Factory with its recipe, and the goods it makes and uses (M2.3)', () => {
+      const { game, world } = atHome();
+      expect(grantBuilding(world, 'Factory', game.getBuildingsData(), game.getRecipes())).toBe(true);
+      const factoryId = world.buildings.list().at(-1).id;
+      world.buildings.setProduct(factoryId, 'bread');
+
+      const state = getCompanyStockState(game);
+
+      expect(state.buildings.find(building => building.id === factoryId)).toEqual(expect.objectContaining({
+        type: 'Factory', product: 'bread', productLabel: 'Bake bread', makes: ['bread'],
+        uses: ['flour', 'water', 'yeast'], marketFull: false
+      }));
+      expect(state.goods.map(good => good.goodName)).toEqual(expect.arrayContaining(['bread', 'flour', 'water', 'yeast']));
+    });
+
+    test('a Factory with no recipe is listed as having none, and adds no goods', () => {
+      const { game, world } = atHome();
+      expect(grantBuilding(world, 'Factory', game.getBuildingsData(), game.getRecipes())).toBe(true);
+      const factoryId = world.buildings.list().at(-1).id;
+      world.buildings.setProduct(factoryId, null);
+
+      const state = getCompanyStockState(game);
+
+      expect(state.buildings.find(building => building.id === factoryId)).toEqual(expect.objectContaining({
+        product: null, productLabel: 'no recipe yet', makes: [], uses: []
+      }));
+      expect(state.goods.map(good => good.goodName)).toEqual(['wheat']);
     });
 
     test('flags a building whose market is full (D-79)', () => {

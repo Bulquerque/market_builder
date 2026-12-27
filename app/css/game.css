@@ -333,6 +333,12 @@
   min-width: 180px;
 }
 
+.company-management-help {
+  color: #a0aec0;
+  font-size: 0.9em;
+  margin: 0 0 12px;
+}
+
 .company-management-tab-content {
   --company-form-control-width: 220px;
 }
@@ -798,9 +804,12 @@
   color: #a0aec0;
 }
 
-.building-actions {
+/* A new building's picker and its Build button share one line; a building with no picker shows Build alone */
+.building-new {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
 }
 
 .buildings-slots {
@@ -809,9 +818,24 @@
 }
 
 .building-count,
-.building-refusal {
+.building-refusal,
+.building-recipe-details,
+.building-instance-recipe {
   font-size: 0.9em;
   color: #a0aec0;
+}
+
+/* A Factory's recipe details sit on their own line under its row (M2.3) */
+.building-instance-recipe {
+  flex-basis: 100%;
+}
+
+/* Switch and Build sit beside their pickers instead of filling the row (.action-btn is full width) */
+.building-instance .action-btn,
+.building-new .action-btn {
+  width: auto;
+  margin-bottom: 0;
+  padding: 6px 16px;
 }
 
 .building-refusal {
@@ -826,6 +850,7 @@
 
 .building-instance {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 0.9em;

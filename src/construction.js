@@ -2,13 +2,28 @@
  * Construction rules (D-73): what a world may build, building and paying for it, starting buildings, the build
  * menu's options, and setting what a building makes (D-50). A world's buildings themselves are kept by
  * `WorldBuildings` (src/buildings.js). The `...AtCurrentObject` functions are the player's actions at the world
- * they are docked at or landed on; the `Game` methods of the same names delegate to them.
+ * they are docked at or landed on; the `Game` methods of the same names delegate to them. A Factory's "product"
+ * is the recipe it runs (M2.3, `buildingChoices()` in src/economy/factories.js).
  */
 
 const { createConstructionPayment } = require('./economy/companyFinance');
 const { quotePurchase } = require('./pricing');
-const { buildingProducts, resolveProduct } = require('./economy/production');
 const { maxPerWorld } = require('./buildings');
+const { buildingChoices, instanceRecipe, projectedMargin } = require('./economy/factories');
+
+/**
+ * What a building makes when it was set to `chosen`: that, if it is still one of its choices, otherwise its first
+ * choice; null for a building that makes nothing.
+ * @param {string[]} choices - From `buildingChoices()`.
+ * @param {string|null} [chosen] - The product or recipe it was set to.
+ * @returns {string|null} Good id or recipe id.
+ * @example
+ * resolveChoice(['wheat', 'cotton'], 'cotton'); // 'cotton'
+ */
+function resolveChoice(choices, chosen) {
+  if (choices.length === 0) return null;
+  return choices.includes(chosen) ? chosen : choices[0];
+}
 
 /**
  * Resolve a localized message through a payment's or game's `getMessage`, or fall back to English.
@@ -132,10 +147,11 @@ function describePurchaseFailure(failure, goodsData, getMessage) {
  * @param {Object} buildingsData - Building definitions from buildings.json.
  * @param {Object} [payment={}] - Who pays: `{ availableCredits, pay({ world, toWorld, toGalaxy }), getMessage }`,
  *   from `createConstructionPayment()` in `src/economy/companyFinance.js`.
- * @param {Object} [pricing={}] - `{ goodsData, internals }` for pricing the build-cost goods.
+ * @param {Object} [pricing={}] - `{ goodsData, internals, recipes }` for pricing the build-cost goods; `recipes`
+ *   gives a Factory's choices (M2.3).
  * @param {Object} [options={}] - Options.
- * @param {string} [options.product] - What a production building will make; one of its `products`, the first
- *   when omitted (D-50).
+ * @param {string} [options.product] - What a production building will make: one of its `products`, or for a
+ *   Factory one of its recipes; the first when omitted (D-50).
  * @returns {Object} `{ success: true, buildingId, buildingType, buildingLabel, product, ticksRemaining, goodsCost,
  *   importCost, totalCost }` (totalCost is build credits plus goods; product null for a building that makes
  *   nothing), or `{ success: false, reason }`.
@@ -151,7 +167,7 @@ function constructBuilding(world, buildingType, buildingsData, payment = {}, pri
 
   const buildingData = buildingsData[buildingType];
   const label = buildingData.label || buildingType;
-  const products = buildingProducts(buildingData);
+  const products = buildingChoices(buildingType, buildingData, pricing.recipes);
   const product = products.length > 0 ? (options.product ?? products[0]) : null;
   if (product !== null && !products.includes(product)) {
     return {
@@ -220,19 +236,21 @@ function constructBuilding(world, buildingType, buildingsData, payment = {}, pri
 /**
  * Give a world a finished building at no cost and with no construction time, as in a new company's starting
  * package. Follows the construction rules: supported here, under the type and world limits. A production
- * building makes its first product.
+ * building makes its first product (a Factory runs its first recipe).
  * @param {Object} world - Stellar object.
  * @param {string} buildingType - Building type from buildings.json.
  * @param {Object} buildingsData - Building definitions from buildings.json.
+ * @param {Object} [recipes={}] - recipes.json, for a Factory's first recipe.
  * @returns {boolean} True if the building was added.
  * @example
  * grantBuilding(homeWorld, 'Farm', buildingsData); // true
  */
-function grantBuilding(world, buildingType, buildingsData) {
+function grantBuilding(world, buildingType, buildingsData, recipes = {}) {
   if (buildRefusal(world, buildingType, buildingsData)) {
     return false;
   }
-  world.buildings.add(buildingType, { product: resolveProduct(buildingsData[buildingType]) });
+  const choices = buildingChoices(buildingType, buildingsData[buildingType], recipes);
+  world.buildings.add(buildingType, { product: resolveChoice(choices) });
   return true;
 }
 
@@ -249,6 +267,41 @@ function labelProducts(goodNames, goodsData) {
 }
 
 /**
+ * Describe a Factory's recipes for the recipe picker (M2.3): each recipe's id (as `goodName`, the picker's value)
+ * and label, with what one run uses and makes, the runs a day on this world, and the projected margin a day at
+ * today's prices (`projectedMargin()`).
+ * @param {Object} world - Stellar object.
+ * @param {string[]} recipeIds - From `buildingChoices()`.
+ * @param {Object} buildingData - The Factory's definition.
+ * @param {Object} recipes - recipes.json.
+ * @param {Object} goodsData - Goods catalog.
+ * @param {Object} internals - Parsed game_internals.json.
+ * @returns {{goodName: string, label: string, recipe: {inputs: Object[], outputs: Object[], runsPerDay: number,
+ *   perDay: number}}[]} Labelled recipes; `inputs` and `outputs` are `{ goodName, label, quantity }`.
+ * @example
+ * labelRecipes(farmWorld, ['flour'], buildingsData.Factory, recipes, goodsData, internals)[0].recipe.runsPerDay; // 30
+ */
+function labelRecipes(world, recipeIds, buildingData, recipes, goodsData, internals) {
+  const list = (quantities) => Object.entries(quantities || {}).map(([goodName, quantity]) => ({
+    goodName,
+    label: goodsData?.[goodName]?.label || goodName,
+    quantity
+  }));
+  return recipeIds.map((recipeId) => {
+    const recipe = recipes[recipeId];
+    return {
+      goodName: recipeId,
+      label: recipe.label || recipeId,
+      recipe: {
+        inputs: list(recipe.inputs),
+        outputs: list(recipe.outputs),
+        ...projectedMargin(world, recipe, buildingData, goodsData, internals)
+      }
+    };
+  });
+}
+
+/**
  * The build menu for a world: each building type it supports, with its cost now, how many are here against the
  * type limit, whether one more can be built and why not, and each building of the type (finished or under
  * construction) with what it makes (D-72).
@@ -257,6 +310,8 @@ function labelProducts(goodNames, goodsData) {
  * @param {Object} [goodsData={}] - Goods definitions, for labels and prices.
  * @param {Object} [internals={}] - Parsed game_internals.json, for pricing.
  * @param {Function} [getMessage] - Message resolver, for the refusal text.
+ * @param {Object} [recipes={}] - recipes.json: a Factory's `products` are its recipes, each with a `recipe`
+ *   description (`labelRecipes()`, M2.3).
  * @returns {Object[]} One option per supported type: `{ type, label, buildCost, goodsCost, goodsTotal,
  *   goodsImportTotal, image, data, products, count, maxPerWorld, canBuild, refusal, instances }`. `goodsTotal`
  *   is what the build-cost goods cost now (local market plus imports) and `goodsImportTotal` the imported part,
@@ -265,7 +320,7 @@ function labelProducts(goodNames, goodsData) {
  * @example
  * const options = getBuildOptions(world, buildingsData, goodsData, internals, getMessage);
  */
-function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, getMessage) {
+function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, getMessage, recipes = {}) {
   if (!buildingsData || !world?.capabilities?.buildings) {
     return [];
   }
@@ -278,6 +333,9 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
       const requiredGoods = buildingData.buildCost?.goods || {};
       const purchase = quotePurchase(world, requiredGoods, goodsData, internals);
       const refusal = buildRefusal(world, buildingType, buildingsData);
+      const choices = buildingChoices(buildingType, buildingData, recipes);
+      const isFactory = Number(buildingData.manufactorUnits) > 0 && choices.length > 0 &&
+        Boolean(recipes[choices[0]]);
       const ofType = [
         ...finished.filter(entry => entry.type === buildingType).map(entry => ({ ...entry, built: true })),
         ...queued.filter(entry => entry.type === buildingType).map(entry => ({ ...entry, built: false }))
@@ -295,7 +353,9 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
         goodsImportTotal: purchase.success ? purchase.importTotal : null,
         image: buildingData.image || '',
         data: buildingData,
-        products: labelProducts(buildingProducts(buildingData), goodsData),
+        products: isFactory
+          ? labelRecipes(world, choices, buildingData, recipes, goodsData, internals)
+          : labelProducts(choices, goodsData),
         count: ofType.length,
         maxPerWorld: maxPerWorld(buildingData),
         canBuild: refusal === null,
@@ -303,7 +363,9 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
         instances: ofType.map((entry, index) => ({
           id: entry.id,
           number: index + 1,
-          product: resolveProduct(buildingData, entry.product),
+          product: isFactory
+            ? (instanceRecipe(entry, recipes) ? entry.product : null)
+            : resolveChoice(choices, entry.product),
           built: entry.built,
           ticksRemaining: entry.built ? 0 : entry.ticksRemaining
         }))
@@ -312,23 +374,24 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
 }
 
 /**
- * Set what a finished production building makes, from the next daily cycle (D-50). Switching keeps any
- * fraction of a unit already made; it counts toward the new product.
+ * Set what a finished production building makes, or the recipe a Factory runs, from the next daily cycle (D-50,
+ * M2.3). Switching keeps any fraction of a unit (or run) already made; it counts toward the new one.
  * @param {Object} world - Stellar object.
  * @param {number} buildingId - Instance id.
- * @param {string} product - Good id, one of the building's `products`.
+ * @param {string} product - Good id, one of the building's `products`, or a Factory's recipe id.
  * @param {Object} buildingsData - Building definitions from buildings.json.
+ * @param {Object} [recipes={}] - recipes.json, for a Factory's choices.
  * @returns {{success: true, buildingType: string, product: string}|{success: false, reason: string,
  *   buildingType: (string|null)}} Reason `not_built` or `invalid_product`.
  * @example
  * setBuildingProduct(homeWorld, 1, 'cotton', buildingsData); // { success: true, buildingType: 'Farm', product: 'cotton' }
  */
-function setBuildingProduct(world, buildingId, product, buildingsData) {
+function setBuildingProduct(world, buildingId, product, buildingsData, recipes = {}) {
   const instance = world.buildings.get(buildingId);
   if (!instance) {
     return { success: false, reason: 'not_built', buildingType: null };
   }
-  if (!buildingProducts(buildingsData?.[instance.type]).includes(product)) {
+  if (!buildingChoices(instance.type, buildingsData?.[instance.type], recipes).includes(product)) {
     return { success: false, reason: 'invalid_product', buildingType: instance.type };
   }
   world.buildings.setProduct(buildingId, product);
@@ -383,7 +446,8 @@ function messagesOf(game) {
  * Queue construction of a building at the player's current world, paid by the company that controls it.
  * @param {Object} game - The game.
  * @param {string} buildingType - Building type from buildings.json.
- * @param {string} [product] - What a production building will make (D-50); its first product when omitted.
+ * @param {string} [product] - What a production building will make (D-50), or a Factory's recipe (M2.3); its
+ *   first when omitted.
  * @returns {Object} Result from `constructBuilding()`, plus `objectId` on success.
  * @example
  * const result = buildBuildingAtCurrentObject(game, 'Farm', 'cotton');
@@ -404,7 +468,8 @@ function buildBuildingAtCurrentObject(game, buildingType, product) {
   const options = product === undefined || product === null ? {} : { product };
   const result = constructBuilding(world, buildingType, game.getBuildingsData(), payment, {
     goodsData: game.getMarket().getGoodsData(),
-    internals: game.getInternals()
+    internals: game.getInternals(),
+    recipes: game.getRecipes()
   }, options);
   return result.success ? { ...result, objectId: world.id } : result;
 }
@@ -413,7 +478,7 @@ function buildBuildingAtCurrentObject(game, buildingType, product) {
  * Set what one finished building at the player's current world makes, from the next day (D-50, D-72).
  * @param {Object} game - The game.
  * @param {number} buildingId - Instance id at this world.
- * @param {string} product - Good id, one of the building's `products`.
+ * @param {string} product - Good id, one of the building's `products`, or a Factory's recipe id (M2.3).
  * @returns {{success: true, message: string, buildingId: number, buildingType: string, product: string,
  *   objectId: number}|{success: false, reason: string}} The result, with localized text either way.
  * @example
@@ -426,7 +491,8 @@ function setBuildingProductAtCurrentObject(game, buildingId, product) {
   }
 
   const buildingsData = game.getBuildingsData();
-  const result = setBuildingProduct(world, buildingId, product, buildingsData);
+  const recipes = game.getRecipes();
+  const result = setBuildingProduct(world, buildingId, product, buildingsData, recipes);
   const buildingLabel = buildingsData?.[result.buildingType]?.label || result.buildingType || '';
   if (!result.success) {
     return {
@@ -436,6 +502,19 @@ function setBuildingProductAtCurrentObject(game, buildingId, product) {
     };
   }
 
+  const recipe = recipes[product];
+  if (recipe && recipe.building === result.buildingType) {
+    return {
+      success: true,
+      buildingId,
+      buildingType: result.buildingType,
+      product,
+      objectId: world.id,
+      message: game.getMessage('construction.recipe_set',
+        { buildingType: buildingLabel, recipeLabel: recipe.label || product, objectName: world.name },
+        `${buildingLabel} will run ${recipe.label || product} from tomorrow`)
+    };
+  }
   const productLabel = game.getMarket().getGoodsData()?.[product]?.label || product;
   return {
     success: true,
@@ -461,7 +540,7 @@ function getBuildableBuildingsForCurrentObject(game) {
     return [];
   }
   return getBuildOptions(world, game.getBuildingsData(), game.getMarket().getGoodsData(), game.getInternals(),
-    messagesOf(game));
+    messagesOf(game), game.getRecipes());
 }
 
 module.exports = {

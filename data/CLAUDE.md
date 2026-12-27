@@ -7,7 +7,8 @@ Within that pattern the files are as follows:
   - Load with: `addMessage('messages:game_start')` (group) or `addMessage('message:navigation.jump_success', { systemName })`
 - **ships.json**, **goods.json**, **buildings.json**, **stellarObjects.json** - Game content definitions
 - **recipes.json** - What a building turns into what (M2.1): keyed by recipe id, `{ label, building, category,
-  inputs, outputs }`; outputs may be several goods
+  inputs, outputs }`; outputs may be several goods. A Factory runs one, set as its `product` (M2.3); the
+  `label` is what the recipe picker shows
 - **images/** - Asset files organized by type/class
 
 To support new languages/variants, copy entire `data/default/en-us/` directory and update `data_directory` in game_settings.json.
@@ -34,6 +35,8 @@ To support new languages/variants, copy entire `data/default/en-us/` directory a
   - `products` lists what a production building can be set to make (D-50): real **raw** good ids. Every
     buildable building with a `farming` or `mining` rate has at least one (Farm: four crops; Ranch: livestock;
     Mine: metalOre, silica, rareEarths; Well: water, crudeOil, naturalGas).
+  - Buildings have no `manufactorGoods` (removed in M2.3, D-105): what a Factory can make is every recipe whose
+    `building` names it.
   - `maxPerWorld` (optional, whole number 0 or more) is how many of the type one world may hold, built and under
     construction (D-71). Without it the type is limited to 1.
   - `storage` is how many metric tons of goods (weighed by `finishedMass`, as in a ship's hold; D-101) the
@@ -55,7 +58,8 @@ here.** Older language-independent keys (`starting_credits`, `food_per_person`,
 
 The `buildings` block sets each world's building limit (M1.5). The `production`, `demand`, `drift` and `recirculation` blocks drive the daily economy (M1.4), and
 `moneyGrowth` sets how new money follows production sales (M1.6, D-54); `recipes` sets the markup and
-reference rating made goods' values are derived with (M2.1, D-64); `demand.basket`
+reference rating made goods' values are derived with (M2.1, D-64); `factories` holds the default cash a company's
+factories keep back when buying inputs (M2.3, D-110); `demand.basket`
 is keyed by good ids from goods.json, like the other content ids below, and holds finished goods only (populations
 consume them; planets feed themselves, so raw goods never belong in it). `pricing.stockCapMultiple` is where a
 market stops buying (M1.7).

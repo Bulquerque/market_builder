@@ -37,7 +37,9 @@ const REASONS = Object.freeze({
   RECIRCULATION: 'recirculation',
   MONEY_GROWTH: 'money_growth',
   // M2.2: the player sells the company's goods from the hold at a market; the world pays the company (D-96)
-  COMPANY_CARGO_SALE: 'company_cargo_sale'
+  COMPANY_CARGO_SALE: 'company_cargo_sale',
+  // M2.3: a factory buys inputs its company doesn't have in stock from its world's market (src/economy/factories.js)
+  FACTORY_INPUT: 'factory_input'
 });
 
 const KNOWN_REASONS = new Set(Object.values(REASONS));

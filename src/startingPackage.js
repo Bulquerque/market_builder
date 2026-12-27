@@ -94,7 +94,7 @@ function applyStartingPackage(game, corporation) {
 
   const buildingsData = game.getBuildingsData();
   const buildings = homeWorldBuildings.filter(type => {
-    const granted = grantBuilding(homeWorld, type, buildingsData);
+    const granted = grantBuilding(homeWorld, type, buildingsData, game.getRecipes());
     if (!granted) {
       logger.warn(`Starting building ${type} could not be placed on ${homeWorld.name}`);
     }

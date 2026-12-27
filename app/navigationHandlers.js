@@ -164,11 +164,14 @@
       if (!day?.player || day.player.buildings <= 0) {
         return;
       }
-      _addMessage('message:time.day_summary', {
+      // Days the company's factories bought inputs name that cost too (M2.3)
+      const inputs = day.player.inputs || 0;
+      _addMessage(inputs > 0 ? 'message:time.day_summary_factories' : 'message:time.day_summary', {
         dayOfWeek: day.dayOfWeek,
         week: day.week,
         revenue: day.player.revenue,
         upkeep: day.player.upkeep,
+        inputs,
         net: day.player.net
       });
     });

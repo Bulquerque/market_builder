@@ -118,7 +118,8 @@ function checkCompanyStock(game, day) {
 }
 
 /**
- * Each company's cash changed by its worlds' revenue less upkeep for the day, and the numbers are finite.
+ * Each company's cash changed by its worlds' revenue less upkeep and factory inputs (M2.3) for the day, and the
+ * numbers are finite.
  * Construction is paid before day 1, so nothing else moves a company's cash during a run.
  * @param {Object} game - The game.
  * @param {Object} report - The day's report from the daily cycle.
@@ -131,7 +132,7 @@ function checkProfitAndLoss(game, report, cashBefore) {
   const failures = [];
   const netByOwner = new Map();
   for (const summary of report.worlds || []) {
-    const net = summary.revenue - summary.upkeep;
+    const net = summary.revenue - summary.upkeep - (summary.inputs || 0);
     if (!Number.isFinite(net)) {
       failures.push({ day: report.day, check: 'pnl', detail: `${summary.worldName} net is ${net}` });
       continue;

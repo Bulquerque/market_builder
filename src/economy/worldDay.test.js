@@ -99,8 +99,8 @@ describe('a world\'s day (M1.4)', () => {
       const summary = runWorldDay(world, dayContext(game, world));
 
       expect(summary.production).toEqual([
-        { buildingId: 1, buildingType: 'Farm', product: 'wheat', capacity: 60, made: 60, stocked: 0,
-          revenue: expect.any(Number), upkeep: 35, full: false }
+        { buildingId: 1, buildingType: 'Farm', product: 'wheat', capacity: 60, made: 60, supplied: 0, stocked: 0,
+          revenue: expect.any(Number), inputs: 0, upkeep: 35, full: false }
       ]);
       expect(summary.revenue).toBeGreaterThan(0);
       expect(movedFor(game, REASONS.PRODUCTION_SALE)).toBe(summary.revenue);

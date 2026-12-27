@@ -8,6 +8,7 @@
 const { controlledLocalWorld, findControllingCorporation } = require('./construction');
 const { storageCapacity, stockMass, stockRoom, unitsThatFit } = require('./economy/companyStock');
 const { isProducer, resolveProduct } = require('./economy/production');
+const { instanceRecipe } = require('./economy/factories');
 const { pricingContext, marketRoom } = require('./pricing');
 
 /** The two refusals for a world the player isn't at or doesn't control, in this module's wording. */
@@ -82,13 +83,69 @@ function resultVars(world, company, good, goodName, quantity) {
 }
 
 /**
+ * Whether a world's market is at its stock cap for a good now (D-79).
+ * @param {Object} world - Stellar object.
+ * @param {string} goodName - Good id.
+ * @param {Object} goodsData - Goods catalog.
+ * @param {Object} internals - Parsed game_internals.json.
+ * @returns {boolean} True when the market buys no more of it; false without a market.
+ * @example
+ * marketIsFull(world, 'wheat', goodsData, internals); // false
+ */
+function marketIsFull(world, goodName, goodsData, internals) {
+  const ctx = world.marketState ? pricingContext(world, goodName, goodsData, internals) : null;
+  return Boolean(ctx) && marketRoom(ctx, world.getMarketStock(goodName), internals) === 0;
+}
+
+/**
+ * One building line for the stock panel: an extraction building with its product, or a Factory with its recipe
+ * (M2.3) and the goods it makes and uses; null for a building that makes nothing.
+ * @param {Object} game - The game.
+ * @param {Object} world - Stellar object.
+ * @param {Object} instance - Building instance.
+ * @returns {Object|null} `{ id, type, label, product, productLabel, makes, uses, marketFull }`.
+ * @example
+ * describeStockBuilding(game, world, world.buildings.get(1)); // { label: 'Farm', productLabel: 'Wheat', ... }
+ */
+function describeStockBuilding(game, world, instance) {
+  const buildingData = game.getBuildingsData()?.[instance.type];
+  const goodsData = game.getMarket().getGoodsData();
+  const internals = game.getInternals();
+  const label = buildingData?.label || instance.type;
+  if (isProducer(buildingData)) {
+    const product = resolveProduct(buildingData, instance.product);
+    return { id: instance.id, type: instance.type, label, product,
+      productLabel: goodsData?.[product]?.label || product, makes: [product], uses: [],
+      marketFull: marketIsFull(world, product, goodsData, internals) };
+  }
+  if (!(Number(buildingData?.manufactorUnits) > 0)) {
+    return null;
+  }
+  const recipe = instanceRecipe(instance, game.getRecipes());
+  const makes = Object.keys(recipe?.outputs || {});
+  return {
+    id: instance.id,
+    type: instance.type,
+    label,
+    product: recipe ? instance.product : null,
+    productLabel: recipe
+      ? (recipe.label || instance.product)
+      : game.getMessage('company_stock.no_recipe', {}, 'no recipe yet'),
+    makes,
+    uses: Object.keys(recipe?.inputs || {}),
+    marketFull: makes.some(goodName => marketIsFull(world, goodName, goodsData, internals))
+  };
+}
+
+/**
  * The company stock panel's state at the player's current world (D-98): storage, every good the panel lists
- * (stored, held, in the hold, or made by a building here) and the producing buildings, each flagged when its
- * market is full now (the parking lot's "full market" item).
+ * (stored, held, in the hold, or made or used by a building here) and the buildings that make something
+ * (extraction and, since M2.3, Factories with their recipe), each flagged when a market for what it makes is full
+ * now (the parking lot's "full market" item).
  * @param {Object} game - The game.
  * @returns {Object} `{ success: true, objectId, objectName, companyName, capacity, used, cargoSpaceLeft, goods:
  *   [{ goodName, label, stock, held, companyCargo, playerCargo }], buildings: [{ id, type, label, product,
- *   productLabel, marketFull }] }`, or `{ success: false, reason }`.
+ *   productLabel, makes, uses, marketFull }] }`, or `{ success: false, reason }`.
  * @example
  * const state = getCompanyStockState(game);
  */
@@ -100,29 +157,17 @@ function getCompanyStockState(game) {
   const player = game.getPlayer();
   const goodsData = game.getMarket().getGoodsData();
   const buildingsData = game.getBuildingsData();
-  const internals = game.getInternals();
 
   const buildings = world.buildings.list()
-    .filter(instance => isProducer(buildingsData?.[instance.type]))
-    .map((instance) => {
-      const product = resolveProduct(buildingsData[instance.type], instance.product);
-      const ctx = world.marketState ? pricingContext(world, product, goodsData, internals) : null;
-      return {
-        id: instance.id,
-        type: instance.type,
-        label: buildingsData[instance.type].label || instance.type,
-        product,
-        productLabel: goodsData?.[product]?.label || product,
-        marketFull: Boolean(ctx) && marketRoom(ctx, world.getMarketStock(product), internals) === 0
-      };
-    });
+    .map(instance => describeStockBuilding(game, world, instance))
+    .filter(Boolean);
 
   const goodIds = new Set([
     ...Object.keys(company.getStockAt(world.id)),
     ...company.getHeldGoods(world.id),
     ...Object.keys(player.companyCargo || {}),
     ...Object.keys(player.cargo || {}),
-    ...buildings.map(building => building.product)
+    ...buildings.flatMap(building => [...building.makes, ...building.uses])
   ]);
   const goods = [...goodIds]
     .filter(goodName => goodsData?.[goodName])

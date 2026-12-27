@@ -388,9 +388,10 @@ describe('windowManager IPC registration', () => {
     const context = registerWithMocks();
     initializeGame(context, universe, mockGame);
 
-    expect(context.handleHandlers['get-player-companies']()).toEqual([{ companyName: 'Test Corp' }]);
+    // The company window also gets what its factories keep back, the default until set (M2.3, D-110).
+    expect(context.handleHandlers['get-player-companies']()).toEqual([{ companyName: 'Test Corp', factoryCashReserve: 1000 }]);
     expect(context.handleHandlers['get-company-management-state']({}, { companyName: 'Test Corp' }))
-      .toEqual({ companyName: 'Test Corp' });
+      .toEqual({ companyName: 'Test Corp', factoryCashReserve: 1000 });
 
     const updateResult = context.handleHandlers['update-company-profile']({}, {
       currentName: 'Test Corp',
@@ -1031,7 +1032,7 @@ describe('windowManager IPC registration', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.company).toEqual({ name: 'TEST CORP' });
+      expect(result.company).toEqual({ name: 'TEST CORP', factoryCashReserve: 1000 });
       expect(corporation.name).toBe('TEST CORP');
       expect(world.setOwner).toHaveBeenCalledWith('TEST CORP');
     });

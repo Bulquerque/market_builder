@@ -226,7 +226,7 @@ The game uses a configurable data directory system to support multiple languages
 
 - **recipes.json** - What factories turn into what, keyed by recipe id:
   - `label` - Name shown to players
-  - `building` - The building that runs it (Factory)
+  - `building` - The building that runs it (Factory); a Factory can run every recipe that names it
   - `category` - Whose world rating sets how many runs a day: food, metal, chemicals, energy, or `general` for
     the world's average rating
   - `inputs` / `outputs` - Goods one run uses and makes; a recipe may make several goods
@@ -396,8 +396,15 @@ Factory run), split across its outputs. So a factory that buys its inputs and se
 always earns a margin, and changing a recipe re-prices everything downstream. The markup and the reference
 rating are in `data/game_internals.json` (see [Tuning the Game](docs/TUNING.md)).
 
-Factories that run recipes come in a later update; until then the chains set values, and you can trade every
-good.
+A Factory runs one recipe, picked when you build it and switchable from the build menu (from the next day). The
+picker shows what the recipe uses and makes, its runs a day on that world, and about what it would earn a day at
+today's prices. Each day a Factory runs as often as its world's rating, its inputs and the buyers for its output
+allow. Inputs come from the company's own stock at the world first, including what its own Farms, Ranches, Mines
+and Wells made that day, which costs nothing; the rest are bought from the local market, never taking company
+cash below the Factory Cash Reserve set in the company window (1,000 credits until you change it). Output goes to
+the company's next factory on the same world, then into storage if you hold that good, then to the market. A
+chain on one world (wheat → flour → bread) runs end to end in a single day. For now people buy only a little
+bread and clothing, so factories have few buyers; retail arrives in the next update.
 
 ## Starting a Game
 
