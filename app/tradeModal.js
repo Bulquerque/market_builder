@@ -39,7 +39,8 @@
       }
 
       /**
-       * Display an error message in the trade modal.
+       * Display an error message in the trade modal, scrolled into view: the error line sits at the top, and the
+       * row that failed (company cargo especially) may be far below it.
        * @param {string} message - Error message to display.
        */
       function showTradeError(message) {
@@ -47,6 +48,9 @@
         if (errorDiv) {
           errorDiv.textContent = message;
           errorDiv.classList.remove('hidden');
+          if (typeof errorDiv.scrollIntoView === 'function') {
+            errorDiv.scrollIntoView({ block: 'nearest' });
+          }
         }
       }
 

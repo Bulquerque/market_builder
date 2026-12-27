@@ -150,6 +150,25 @@ describe('tradeModal', () => {
       expect(mockContext.addMessage).toHaveBeenCalledWith('Sold for the company');
     });
 
+    test('a refused company cargo sale shows its reason and scrolls it into view', async () => {
+      setupTradeApi({
+        companyCargo: { ore: 4 },
+        results: { 'trade-goods': { success: false, message: 'Fractus Hub\'s traders can\'t pay 10 cr for that. They have 0 cr.' } }
+      });
+      await tradeModal.openTradeModal(createStation());
+      const errorDiv = document.getElementById('trade-error');
+      errorDiv.scrollIntoView = jest.fn();
+      const row = document.querySelector('#company-cargo-to-sell .trade-item');
+      row.querySelector('.trade-quantity').value = '4';
+      row.querySelector('.trade-btn').click();
+      await flush();
+
+      expect(errorDiv.textContent).toBe('Fractus Hub\'s traders can\'t pay 10 cr for that. They have 0 cr.');
+      expect(errorDiv.classList.contains('hidden')).toBe(false);
+      expect(errorDiv.scrollIntoView).toHaveBeenCalled();
+      expect(mockContext.addMessage).not.toHaveBeenCalled();
+    });
+
     test('the company cargo section stays hidden when the company has nothing in the hold', async () => {
       setupTradeApi({ cargo: { ore: 1 } });
       await tradeModal.openTradeModal(createStation());

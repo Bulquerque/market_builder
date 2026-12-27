@@ -123,7 +123,8 @@ Farm World.
 
 `walletFactor` scales what a world pays sellers. It is 1 while the wallet holds at least
 `money.walletFullPriceShare` (half) of its healthy size, then falls linearly to 0 at empty. A world that
-can't afford a sale refuses it. Buy prices don't change. The factor never exceeds 1, so it can't make round
+can't afford a sale refuses it. A world with people has a healthy size of at least `money.minimumWallet`
+(1,000), so small worlds such as Battle Stations can still buy. Buy prices don't change. The factor never exceeds 1, so it can't make round
 trips pay.
 
 ## Where you can trade

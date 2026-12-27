@@ -69,6 +69,7 @@ the amounts a new game starts with, besides the player's `starting_credits` and 
 | `galaxyReserves` | 5000000 | credits | 2000000-10000000 | The wider galaxy's money. Construction imports are paid into it now; later it pays for market drift, so it must not run dry. |
 | `walletPerDemandScale` | 8000 | credits per point of demand scale | 4000-16000 | A world's healthy wallet is this × max(0, log10(population) − 4): about 52,000 on a Farm World, 1,500 on a Trading Post. Each world starts there. Lower means worlds run out of money to buy goods sooner. |
 | `walletFullPriceShare` | 0.5 | fraction of the healthy wallet | 0.25-1 | While a world's wallet holds at least this share of its healthy size, its market pays full price for goods. Below it, what it pays falls to nothing at empty, and it refuses sales it can't afford. At 1 any drop lowers prices. |
+| `minimumWallet` | 1000 | credits | 500-1500 | The smallest healthy wallet of any world with people (nobody-lives-here worlds have none). The formula above gives 0 below 10,000 people, so without it a Battle Station (5,000-7,000 people) refuses every sale. Kept below a Trading Post's 1,500. 0 restores the plain formula. |
 
 ## New game galaxy (`galaxy`)
 
