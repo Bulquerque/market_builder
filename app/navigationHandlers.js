@@ -86,6 +86,7 @@
         if (result.dockedObject.description) {
           _addMessage(result.dockedObject.description);
         }
+        await _displayStellarObjectProperties(result.dockedObject);
         _showTimeReport(result);
         await _updateLocationDisplay();
         await _updateShipStatus();

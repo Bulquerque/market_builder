@@ -723,6 +723,41 @@ describe('game.js coordinator', () => {
       expect(popSection.classList.contains('hidden')).toBe(true);
     });
 
+    test('renders space station properties cleanly', async () => {
+      await loadGameJs();
+      const ctx = window.navigationHandlers.init.mock.calls[0][0];
+      await ctx.displayStellarObjectProperties(createMockStellarObject({
+        name: 'Alpha Trade Hub',
+        type: 'Space Station',
+        className: 'Trading Post',
+        population: { current: 15000, limit: 50000, growthRate: 2 },
+        marketState: { inventory: { Food: { quantity: 50, price: 20 } } }
+      }));
+
+      const consoleDiv = document.getElementById('game-console');
+      expect(consoleDiv.querySelector('.obj-name').textContent).toBe('Alpha Trade Hub');
+      expect(consoleDiv.querySelector('.obj-type').textContent).toBe('Space Station');
+      expect(consoleDiv.querySelector('.obj-class').textContent).toBe('Trading Post');
+      expect(consoleDiv.querySelector('.population-section').classList.contains('hidden')).toBe(false);
+      expect(consoleDiv.querySelector('.obj-population-percent').textContent).toBe('30.0');
+      expect(consoleDiv.querySelector('.market-section').classList.contains('hidden')).toBe(false);
+    });
+
+    test('hides population section when population limit is 0 instead of rendering NaN', async () => {
+      await loadGameJs();
+      const ctx = window.navigationHandlers.init.mock.calls[0][0];
+      await ctx.displayStellarObjectProperties(createMockStellarObject({
+        name: 'Derelict Relay',
+        type: 'Space Station',
+        className: 'Abandoned Station',
+        population: { current: 0, limit: 0, growthRate: -100 }
+      }));
+
+      const consoleDiv = document.getElementById('game-console');
+      expect(consoleDiv.querySelector('.population-section').classList.contains('hidden')).toBe(true);
+      expect(consoleDiv.textContent).not.toContain('NaN');
+    });
+
     test('hides buildings section when buildings not enabled', async () => {
       await loadGameJs();
       const obj = createMockStellarObject({

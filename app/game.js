@@ -206,7 +206,7 @@ document.addEventListener(
         propertiesElement.querySelector('.obj-value').textContent = obj.value.toLocaleString();
         propertiesElement.querySelector('.obj-wallet').textContent = Number(obj.wallet || 0).toLocaleString();
 
-        if (obj.population) {
+        if (obj.population && obj.population.limit > 0) {
           const popPercent = ((obj.population.current / obj.population.limit) * 100).toFixed(1);
           propertiesElement.querySelector('.obj-population').textContent = obj.population.current.toLocaleString();
           propertiesElement.querySelector('.obj-population-limit').textContent = obj.population.limit.toLocaleString();
