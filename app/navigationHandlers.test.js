@@ -642,6 +642,19 @@ describe('navigationHandlers', () => {
       expect(mockContext.addMessage).toHaveBeenCalledWith('message:navigation.dock_success', { objectName: 'Station Alpha' });
     });
 
+    test('dock-result success calls displayStellarObjectProperties', async () => {
+      const handler = getReceiveHandler('dock-result');
+      const obj = { name: 'Station Alpha', type: 'Space Station', description: 'A busy space station.' };
+      await handler({ success: true, dockedObject: obj });
+      expect(mockContext.displayStellarObjectProperties).toHaveBeenCalledWith(obj);
+    });
+
+    test('dock-result failure does not call displayStellarObjectProperties', async () => {
+      const handler = getReceiveHandler('dock-result');
+      await handler({ success: false, reason: 'Dock full' });
+      expect(mockContext.displayStellarObjectProperties).not.toHaveBeenCalled();
+    });
+
     test('dock-result failure shows dock_failed message', async () => {
       const handler = getReceiveHandler('dock-result');
       await handler({ success: false, reason: 'Dock full' });
