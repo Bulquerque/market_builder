@@ -266,7 +266,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   `createStockPricer()`
 
 - **src/stockActions.js** - The player's stock actions (M2.2, D-95 to D-98), each taking the game first:
-  `getCompanyStockState()` (the stock panel), `setStockHold()`, `loadCompanyStock()` (stock → company cargo,
+  `getCompanyStockState()` (the stock panel: extraction buildings and, since M2.3, Factories with their recipe; the
+  goods a building makes or uses are always listed), `setStockHold()`, `loadCompanyStock()` (stock → company cargo,
   within hold space), `unloadToCompanyStock(game, good, qty, source)` (`company` cargo, or the player's own as an
   investment in kind; within storage), `sellCompanyCargo()` (at any market, the world paying the company,
   `company_cargo_sale`). At-the-world actions need the player docked or landed at a world their company controls

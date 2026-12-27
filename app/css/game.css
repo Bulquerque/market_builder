@@ -804,9 +804,12 @@
   color: #a0aec0;
 }
 
-.building-actions {
+/* A new building's picker and its Build button share one line; a building with no picker shows Build alone */
+.building-new {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
 }
 
 .buildings-slots {
@@ -825,6 +828,14 @@
 /* A Factory's recipe details sit on their own line under its row (M2.3) */
 .building-instance-recipe {
   flex-basis: 100%;
+}
+
+/* Switch and Build sit beside their pickers instead of filling the row (.action-btn is full width) */
+.building-instance .action-btn,
+.building-new .action-btn {
+  width: auto;
+  margin-bottom: 0;
+  padding: 6px 16px;
 }
 
 .building-refusal {

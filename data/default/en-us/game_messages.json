@@ -355,6 +355,7 @@
     "empty": "Nothing stored here. Hold a good to keep its output.",
     "buildings_heading": "Buildings",
     "building_line": "{buildingType} {buildingId}: {productLabel}",
+    "no_recipe": "no recipe yet",
     "market_full": "{buildingType} {buildingId} ({productLabel}): the market is full, so output that isn't held isn't made",
     "results": {
       "loaded": "Loaded {quantity} {goodName} from {companyName} stock at {objectName}",

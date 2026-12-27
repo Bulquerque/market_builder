@@ -41,12 +41,14 @@ All interface code lives in this directory tree.
   - **Company cash reserve (M2.3, D-110):** the company window's Finance tab has a Factory Cash Reserve field
     filled from `factoryCashReserve` in the company state; Set Reserve invokes `set-company-cash-reserve`
     through `runMoneyAction()`
+  - Layout: Switch sits on its building's row beside the picker, and Build on the new building's picker line
+    (`.building-new`); both are narrower than `.action-btn`'s full width
   - The day's console line is `time.day_summary_factories` (naming `inputs`) on days the company's factories
     bought inputs, `time.day_summary` otherwise
 - **Company stock** (M2.2, D-95 to D-98): an Owner Stockpile button sits next to Buildings at a world the company
   controls and opens `stockModal.js` (`modals/company-stock.html`, one `templates/stock-item.html` row per good).
   It shows what `get-company-stock` returns (storage, each good's stock, hold setting, company and own cargo, and
-  each producing building with `marketFull`), and invokes `set-stock-hold`, `load-company-stock` and
+  each building that makes something, Factories by recipe, with `marketFull`), and invokes `set-stock-hold`, `load-company-stock` and
   `unload-to-company-stock` (`source: 'company'` or `'player'`); results go to `#stock-action-message` and the
   console, and the panel re-renders from the main process. The trade window lists the company's cargo in
   `#company-cargo-section` and sells it with `trade-goods` `action: 'sell_company'`; hold space counts company
