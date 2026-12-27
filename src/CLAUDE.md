@@ -83,10 +83,11 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - **Important distinction**: `capabilities.shields` (boolean, CAN have shields) vs `getShieldStrength()` (calculated number from built Shield Generator buildings)
   - **Population**: Object with `{ current, limit, growthRate }` - starts at percentage of limit based on `initialPopulationPercent` range, grows automatically each tick
   - **Buildings** (D-60, D-73): `buildings` is a `WorldBuildings` (src/buildings.js) holding each finished building
-    as an instance `{ id, type, product, outputCarry, upkeepCarry }` and the construction queue
+    as an instance `{ id, type, product, outputCarry, upkeepCarry, experienceDays, switchedFrom }` (the last two a
+    Factory's experience, M2.6) and the construction queue
     `{ id, type, label, product, ticksRemaining }`. Two Farms on one world are two instances and can grow different
     crops. Never write its arrays directly: use its methods (`list()`, `get(id)`, `queued()`, `count(type)`,
-    `countBuilt(type)`, `total()`, `enqueue()`, `add()`, `advance()`, `setProduct()`, `setCarries()`, ...)
+    `countBuilt(type)`, `total()`, `enqueue()`, `add()`, `advance()`, `setProduct()`, `setCarries()`, `setExperience()`, `addExperienceDay()`, ...)
   - **Building limit** (D-65): `buildingLimit` comes from the population limit (`worldBuildingLimit()`, tuning
     in the `buildings` block of game_internals.json), set when the world is made and saved with it.
     `getBuildingSlots()` is `{ used, limit }`, counting buildings under construction
@@ -145,7 +146,9 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     (src/economy/factories.js): `products` for extraction, the recipes naming the building for a Factory. Pass
     `recipes` (`game.getRecipes()`) to `constructBuilding()` (in the pricing argument), `grantBuilding()`,
     `getBuildOptions()` and `setBuildingProduct()`. A Factory's build options describe each recipe (`recipe`:
-    inputs, outputs, `runsPerDay`, `perDay` from `projectedMargin()`); switching says `construction.recipe_set`
+    inputs, outputs, `runsPerDay`, `perDay` from `projectedMargin()`); switching says `construction.recipe_set`,
+    or `recipe_set_experience` when it drops a stage. Pass `internals` to `setBuildingProduct()` too. A finished
+    Factory's build menu instance has `experience` and `outlook` (its own runs, margin and stage on each recipe, M2.6)
   - The player's actions: `buildBuildingAtCurrentObject(game, type, product)`,
     `setBuildingProductAtCurrentObject(game, buildingId, product)`, `getBuildableBuildingsForCurrentObject(game)`.
     The `Game` methods of the same names delegate here. They require the player docked or landed at a world
@@ -261,6 +264,12 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       held, `marketTakes()`); its `need` is what extraction supplies first), `affordableRuns()`, `runFactory()`
       (inputs from own stock, then bought within cash above the reserve; outputs to planned own consumers, storage
       if held, the market, and any leftover into stock), `projectedMargin()` (the recipe picker's figure)
+    - `factoryExperience.js` (M2.6, D-123, D-124), pure: `experienceFactor(instance, internals)` multiplies a
+      Factory's runs everywhere they are worked out (`factoryRunsPerDay()`, and demand.js's `factoryDailyUse()` and
+      `ownDailyCapacity()`); `switchedExperience()` is the one rule for what a switch costs (one stage for the same
+      goods, else all; free to undo until the Factory next runs, through `switchedFrom`); `makesSameGoods()`,
+      `describeExperience()`. `runFactory()` counts a day with at least one run. Read `experienceDays` through
+      here: saves from before M2.6 lack it (no `SAVE_VERSION` change)
     - `factoryTuning.js`: `getFactoryTuning()` and `companyCashReserve(company, internals)` (D-110), with no
       dependencies so the company window's IPC can use them
     - `moneyGrowth.js` (M1.6, D-54, D-74, D-76): the only new money during play. The galaxy is endowed the

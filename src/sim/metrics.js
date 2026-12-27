@@ -11,6 +11,7 @@
 
 const { quote } = require('../pricing');
 const { getDemandTuning } = require('../economy/demand');
+const { experienceDays } = require('../economy/factoryExperience');
 const { storageCapacity, stockMass } = require('../economy/companyStock');
 
 /** Days at the end of a run averaged for each building's late daily net, once prices have settled. */
@@ -223,6 +224,8 @@ function createTracker(scenario) {
           fullDays: record.producer ? record.fullDays : null,
           dailyNet,
           lateDailyNet: mean(record.nets.slice(-LATE_WINDOW_DAYS)),
+          experienceDays: record.type === 'Factory'
+            ? experienceDays(game.findStellarObject(record.worldId)?.buildings.get(record.buildingId)) : null,
           paybackDays: cost !== null && dailyNet > 0 ? Math.round(cost / dailyNet) : null
         };
       });

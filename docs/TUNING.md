@@ -166,7 +166,7 @@ rating ÷ 10 × `unitsPerRatePoint` times a day (3 at rating 5 with `manufactorU
 
 A Factory runs the recipe it was set to (picked at build, switchable, M2.3). Each day it runs as often as its
 capacity (`manufactorUnits` × the world's rating in the recipe's category ÷ 10 × `unitsPerRatePoint`), its
-inputs and the takers for its output allow: own factories that use the output, storage if held, then what the
+inputs and the takers for its output allow, with its experience adding runs (below): own factories that use the output, storage if held, then what the
 market buys. Inputs come from the company's stock at the world first, including what its own extraction made
 that day (no money moves, D-61), then are bought from the world's market. Factory inputs at a world are never sold
 overnight (D-108). A world's ideal stock of a good counts what its Factories use beyond what its own buildings can
@@ -175,6 +175,11 @@ make (D-112), so drift brings in inputs the company doesn't make there.
 | Key | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
 | `cashReserve` | 1000 | credits | 0-5000 | The default cash a company's factories and Retail Centers keep back when buying from the market (D-110); the player sets their own in the company window. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Higher leaves factories idle on thin cash; 0 lets purchases spend the company down to nothing before wages are due. |
+| `experience.stageDays` | 20, 50, 120, 300, 730 | days run, rising | 10-1000 | When a Factory reaches each experience stage (D-123). Only days with at least one run count. Each stage takes about 2.5 times as long as the last, so gains slow down like a log curve. Shorter favours old Factories sooner; an empty list turns experience off. |
+| `experience.stageBonus` | 0.05 | share of runs a day, per stage | 0.02-0.1 | What each stage adds: +25% runs at the fifth. Higher pushes more output into the market. Where a new Factory already meets demand the extra runs lower the good's price, so a chain can earn less as it ages, until goods can travel between worlds (D-126). |
+
+Switching a Factory to another recipe for the same goods drops one stage; any other switch loses all its experience
+(D-124). Switching back before it has run restores it.
 
 A Factory's size is content, in `buildings.json` (D-113, M2.4):
 

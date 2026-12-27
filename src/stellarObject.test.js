@@ -639,7 +639,8 @@ describe('StellarObject', () => {
       obj.onTick({ delta: 5, notify });
 
       // Warehouse should be complete, keeping its id, and reported
-      expect(obj.buildings.list()).toEqual([{ id: 1, type: 'Warehouse', product: null, outputCarry: 0, upkeepCarry: {} }]);
+      expect(obj.buildings.list()).toEqual([{ id: 1, type: 'Warehouse', product: null, outputCarry: 0, upkeepCarry: {},
+        experienceDays: 0, switchedFrom: null }]);
       expect(obj.buildings.queued()).toEqual([expect.objectContaining({ type: 'Cannon', ticksRemaining: 3 })]);
       expect(notify).toHaveBeenCalledWith(expect.objectContaining({ buildingType: 'Warehouse', buildingLabel: 'Warehouse' }));
     });

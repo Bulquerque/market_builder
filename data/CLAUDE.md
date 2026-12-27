@@ -25,8 +25,10 @@ To support new languages/variants, copy entire `data/default/en-us/` directory a
   - `inputs` and `outputs` name real goods with positive quantities; outputs are never raw goods.
   - Every raw good is in some building's `products` and some recipe's inputs; every intermediate or finished
     good has a recipe (military excepted); no loop.
-  - **Viability:** every recipe, at ideal prices on a `recipes.referenceRating` world, earns at least 1.2 ×
-    (inputs + one run's wages and energy). Recipe batch sizes keep a run's cost small next to cheap inputs.
+  - **Viability:** at ideal prices on a `recipes.referenceRating` world, the best recipe for each set of goods earns
+    at least 1.2 × (inputs + one run's wages and energy); an alternate recipe for the same goods at least 1.05 ×
+    (D-125). Alternates (`chemicalsFromGas`, `plasticsFromOil`, M2.6) are slightly dearer, so the cheapest recipe
+    still sets the good's value (D-122). Recipe batch sizes keep a run's cost small next to cheap inputs.
 - **buildings.json:**
   - Every good in `buildCost.goods` and `operationCosts.goods` is a real good id from goods.json, never a
     category such as `metal` or `food`. Build-cost goods are whole units, 20 or fewer per good.
@@ -63,7 +65,7 @@ here.** Older language-independent keys (`starting_credits`, `food_per_person`,
 The `buildings` block sets each world's building limit (M1.5). The `production`, `demand`, `drift` and `recirculation` blocks drive the daily economy (M1.4; `demand` holds tiers, wallet phases and class weights since M2.4, D-116), `retail` sets a Retail Center's price markup (M2.4), and
 `moneyGrowth` sets how new money follows production sales (M1.6, D-54); `recipes` sets the markup and
 reference rating made goods' values are derived with (M2.1, D-64); `factories` holds the default cash a company's
-factories keep back when buying inputs (M2.3, D-110); each tier in `demand.tiers`
+factories keep back when buying inputs (M2.3, D-110) and the experience stages (`experience`, M2.6, D-123); each tier in `demand.tiers`
 is keyed by good ids from goods.json, like the other content ids below, and holds finished goods only (populations
 consume them; planets feed themselves, so raw goods never belong in it). `pricing.stockCapMultiple` is where a
 market stops buying (M1.7).

@@ -334,9 +334,13 @@
       "recipe_label": "Recipe:",
       "new_recipe_label": "Recipe for a new one:",
       "recipe_details": "Uses {inputs}; makes {outputs}. {runs} runs a day here, about {perDay} cr a day at today's prices (less if the market fills; your own buildings' goods cost nothing).",
-      "no_recipe": "No recipe yet: pick one and Switch."
+      "no_recipe": "No recipe yet: pick one and Switch.",
+      "experience": "Experience: stage {stage} of {stages}, +{bonusPercent}% runs ({days} days run; next stage at {nextStageAt}).",
+      "experience_top": "Experience: stage {stage} of {stages}, +{bonusPercent}% runs ({days} days run).",
+      "experience_switch": "Switching drops experience from stage {stage} to stage {newStage} (+{newBonusPercent}% runs)."
     },
-    "recipe_set": "{buildingType} at {objectName} will run “{recipeLabel}” from tomorrow."
+    "recipe_set": "{buildingType} at {objectName} will run “{recipeLabel}” from tomorrow.",
+    "recipe_set_experience": "{buildingType} at {objectName} will run “{recipeLabel}” from tomorrow. Its experience drops from stage {stageBefore} to stage {stage}; switching back before it runs restores it."
   },
   "company_stock": {
     "modal_title": "Owner Stockpile",

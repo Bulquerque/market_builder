@@ -38,6 +38,10 @@ All interface code lives in this directory tree.
     `showRecipeDetails()` writes `construction.menu.recipe_details` into `.building-recipe-details` (new) or
     `.building-instance-recipe` (each Factory), following the selected option. A Factory with no recipe (built
     before M2.3) says `construction.menu.no_recipe`; Switch sets one through `set-building-product`
+  - **Factory experience (M2.6):** a finished Factory's instance carries `experience` and `outlook` (its own runs,
+    margin and stage by recipe, used for its recipe details). `showExperience()` writes
+    `construction.menu.experience` (or `experience_top`) into `.building-instance-experience`, adding
+    `experience_switch` while the picked recipe would drop a stage
   - **Company cash reserve (M2.3, D-110):** the company window's Finance tab has a Factory Cash Reserve field
     filled from `factoryCashReserve` in the company state; Set Reserve invokes `set-company-cash-reserve`
     through `runMoneyAction()`

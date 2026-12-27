@@ -2,8 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const { loadContent } = require('./contentCache');
 const { loadInternals } = require('./internals');
-const { loadGoods } = require('./goods');
+const { deriveGoods, loadGoods } = require('./goods');
 const { loadRecipes, validateRecipes, getRecipeTuning, processingCostPerRun } = require('./recipes');
+const { makesSameGoods } = require('./economy/factoryExperience');
 const { unitPrice, productionFactorFor } = require('./pricing');
 
 const DATA_DIRECTORY = 'data/default/en-us';
@@ -20,8 +21,33 @@ const catalog = loadGoods(DATA_DIRECTORY, internals);
  */
 const VIABILITY_MARGIN = 1.2;
 
+/** The same for a recipe that isn't the best one for its goods: thinner, but never a loss (D-125). */
+const ALTERNATE_VIABILITY_MARGIN = 1.05;
+
 /** Any stock level works: viability is checked at a stock equal to ideal stock. */
 const IDEAL_STOCK = 100;
+
+/**
+ * What a recipe earns per credit of cost at ideal prices on a reference-rating world, buying and selling through
+ * markets.
+ * @param {Object} recipe - Recipe.
+ * @returns {number} Sales ÷ (inputs + one run's wages and energy).
+ * @example
+ * returnOnCosts(recipes.flour); // about 1.24
+ */
+function returnOnCosts(recipe) {
+  const { referenceRating } = getRecipeTuning(internals);
+  const price = (goodName, side) => unitPrice(IDEAL_STOCK, {
+    base: catalog[goodName].value,
+    idealStock: IDEAL_STOCK,
+    productionFactor: productionFactorFor(catalog[goodName], referenceRating),
+    walletFactor: 1
+  }, side);
+  const total = (quantities, side) => Object.entries(quantities)
+    .reduce((sum, [goodName, quantity]) => sum + (price(goodName, side) * quantity), 0);
+  return total(recipe.outputs, 'sell') /
+    (total(recipe.inputs, 'buy') + processingCostPerRun(buildingsData[recipe.building], internals));
+}
 
 /** Most units of one good a building may name in its build cost. */
 const MAX_BUILD_GOOD_UNITS = 20;
@@ -59,19 +85,22 @@ describe('shipped content', () => {
       expect(validateRecipes(recipes, goodsData, buildingsData)).toEqual([]);
     });
 
-    test.each(Object.entries(recipes))('%s pays at ideal prices on a reference-rating world (viability)', (_id, recipe) => {
-      const { referenceRating } = getRecipeTuning(internals);
-      const price = (goodName, side) => unitPrice(IDEAL_STOCK, {
-        base: catalog[goodName].value,
-        idealStock: IDEAL_STOCK,
-        productionFactor: productionFactorFor(catalog[goodName], referenceRating),
-        walletFactor: 1
-      }, side);
-      const total = (quantities, side) => Object.entries(quantities)
-        .reduce((sum, [goodName, quantity]) => sum + (price(goodName, side) * quantity), 0);
+    test.each(Object.entries(recipes))('%s pays at ideal prices on a reference-rating world (viability)', (id, recipe) => {
+      const best = Object.entries(recipes)
+        .filter(([, other]) => makesSameGoods(recipe, other))
+        .every(([otherId, other]) => otherId === id || returnOnCosts(recipe) >= returnOnCosts(other));
+      expect(returnOnCosts(recipe)).toBeGreaterThanOrEqual(best ? VIABILITY_MARGIN : ALTERNATE_VIABILITY_MARGIN);
+    });
 
-      const costs = total(recipe.inputs, 'buy') + processingCostPerRun(buildingsData[recipe.building], internals);
-      expect(total(recipe.outputs, 'sell')).toBeGreaterThanOrEqual(VIABILITY_MARGIN * costs);
+    test('chemicals and plastics each have a dearer alternate that leaves their value alone (D-121, D-122)', () => {
+      const without = Object.fromEntries(Object.entries(recipes)
+        .filter(([id]) => !['chemicalsFromGas', 'plasticsFromOil'].includes(id)));
+      const values = deriveGoods(goodsData, without, buildingsData, internals);
+      for (const [goodName, alternate] of [['chemicals', 'chemicalsFromGas'], ['plastics', 'plasticsFromOil']]) {
+        expect(makesSameGoods(recipes[goodName], recipes[alternate])).toBe(true);
+        expect(returnOnCosts(recipes[alternate])).toBeLessThan(returnOnCosts(recipes[goodName]));
+        expect(catalog[goodName].value).toBe(values[goodName].value);
+      }
     });
   });
 

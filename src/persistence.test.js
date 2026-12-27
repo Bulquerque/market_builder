@@ -141,7 +141,8 @@ describe('persistence', () => {
       expect(homeWorldId).not.toBeNull();
       expect(loaded.getPlayer().corporation.getHomeWorldId()).toBe(homeWorldId);
       expect(loaded.findStellarObject(homeWorldId).buildings.list()).toEqual([
-        { id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {} }
+        { id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {},
+        experienceDays: 0, switchedFrom: null }
       ]);
     });
 

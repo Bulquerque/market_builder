@@ -14,6 +14,7 @@
 const { demandScale, healthyWallet } = require('./wallets');
 const { recipeRating, runsPerDay } = require('../recipes');
 const { getProductionTuning } = require('./production');
+const { experienceFactor } = require('./factoryExperience');
 
 /** The basket's tiers, from what every world buys to what only rich worlds buy (D-116). */
 const TIERS = Object.freeze(['basic', 'comfort', 'premium']);
@@ -221,7 +222,8 @@ function factoryDailyUse(world, good, internals = {}) {
   for (const instance of world.buildings.list()) {
     for (const use of uses) {
       if (use.recipe === instance.product && use.building === instance.type) {
-        total += use.perRun * runsPerDay({ manufactorUnits: use.manufactorUnits }, recipeRating(world, use), internals);
+        total += use.perRun * runsPerDay({ manufactorUnits: use.manufactorUnits }, recipeRating(world, use), internals)
+          * experienceFactor(instance, internals);
       }
     }
   }
@@ -252,7 +254,7 @@ function ownDailyCapacity(world, good, internals = {}) {
         total += maker.rate * (extractionRating / 10) * unitsPerRatePoint;
       } else if (maker.recipe !== null && maker.recipe === instance.product) {
         total += maker.perRun * runsPerDay({ manufactorUnits: maker.manufactorUnits }, recipeRating(world, maker),
-          internals);
+          internals) * experienceFactor(instance, internals);
       }
     }
   }

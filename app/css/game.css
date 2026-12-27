@@ -820,13 +820,15 @@
 .building-count,
 .building-refusal,
 .building-recipe-details,
-.building-instance-recipe {
+.building-instance-recipe,
+.building-instance-experience {
   font-size: 0.9em;
   color: #a0aec0;
 }
 
-/* A Factory's recipe details sit on their own line under its row (M2.3) */
-.building-instance-recipe {
+/* A Factory's recipe details (M2.3) and experience (M2.6) sit on their own lines under its row */
+.building-instance-recipe,
+.building-instance-experience {
   flex-basis: 100%;
 }
 
