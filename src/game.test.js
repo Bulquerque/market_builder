@@ -191,7 +191,8 @@ describe('Game Module', () => {
       expect(corporation.getHomeWorldId()).toBe(3);
       expect(corporation.stellarObjects).toEqual([3]);
       expect(homeWorld.owner).toBe(corporation.name);
-      expect(homeWorld.buildings.list()).toEqual([{ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {} }]);
+      expect(homeWorld.buildings.list()).toEqual([{ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {},
+        experienceDays: 0, switchedFrom: null }]);
       expect(homeWorld.buildings.queued()).toEqual([]);
     });
 

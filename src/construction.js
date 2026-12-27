@@ -10,6 +10,7 @@ const { createConstructionPayment } = require('./economy/companyFinance');
 const { quotePurchase } = require('./pricing');
 const { maxPerWorld } = require('./buildings');
 const { buildingChoices, instanceRecipe, projectedMargin } = require('./economy/factories');
+const { experienceDays, describeExperience, switchedExperience } = require('./economy/factoryExperience');
 
 /**
  * What a building makes when it was set to `chosen`: that, if it is still one of its choices, otherwise its first
@@ -302,6 +303,33 @@ function labelRecipes(world, recipeIds, buildingData, recipes, goodsData, intern
 }
 
 /**
+ * What each recipe would do in one finished Factory (M2.6): its runs and projected margin a day with the experience
+ * the Factory would have on that recipe, which a switch may cut (D-124).
+ * @param {Object} world - Stellar object.
+ * @param {Object} instance - The Factory.
+ * @param {string[]} recipeIds - From `buildingChoices()`.
+ * @param {Object} buildingData - The Factory's definition.
+ * @param {Object} recipes - recipes.json.
+ * @param {Object} goodsData - Goods catalog.
+ * @param {Object} internals - Parsed game_internals.json.
+ * @returns {Object<string, {runsPerDay: number, perDay: number, stage: number, bonusPercent: number}>} By recipe id.
+ * @example
+ * recipeOutlook(world, factory, ['chemicals', 'chemicalsFromGas'], buildingData, recipes, goodsData, internals)
+ *   .chemicalsFromGas.stage; // one less than the Factory's stage on chemicals
+ */
+function recipeOutlook(world, instance, recipeIds, buildingData, recipes, goodsData, internals) {
+  return Object.fromEntries(recipeIds.map((recipeId) => {
+    const after = recipeId === instance.product
+      ? { experienceDays: experienceDays(instance) }
+      : switchedExperience(instance, recipeId, recipes, internals);
+    const { stage, bonusPercent } = describeExperience(after.experienceDays, internals);
+    return [recipeId, {
+      ...projectedMargin(world, recipes[recipeId], buildingData, goodsData, internals, after), stage, bonusPercent
+    }];
+  }));
+}
+
+/**
  * The build menu for a world: each building type it supports, with its cost now, how many are here against the
  * type limit, whether one more can be built and why not, and each building of the type (finished or under
  * construction) with what it makes (D-72).
@@ -316,7 +344,8 @@ function labelRecipes(world, recipeIds, buildingData, recipes, goodsData, intern
  *   goodsImportTotal, image, data, products, count, maxPerWorld, canBuild, refusal, instances }`. `goodsTotal`
  *   is what the build-cost goods cost now (local market plus imports) and `goodsImportTotal` the imported part,
  *   both null only when a cost names an unknown good. `instances` are `{ id, number, product, built,
- *   ticksRemaining }`, numbered from 1 within the type.
+ *   ticksRemaining }`, numbered from 1 within the type; a finished Factory's also have `experience`
+ *   (`describeExperience()`) and `outlook` (`recipeOutlook()`, M2.6).
  * @example
  * const options = getBuildOptions(world, buildingsData, goodsData, internals, getMessage);
  */
@@ -367,7 +396,11 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
             ? (instanceRecipe(entry, recipes) ? entry.product : null)
             : resolveChoice(choices, entry.product),
           built: entry.built,
-          ticksRemaining: entry.built ? 0 : entry.ticksRemaining
+          ticksRemaining: entry.built ? 0 : entry.ticksRemaining,
+          ...(isFactory && entry.built ? {
+            experience: describeExperience(experienceDays(entry), internals),
+            outlook: recipeOutlook(world, entry, choices, buildingData, recipes, goodsData, internals)
+          } : {})
         }))
       };
     });
@@ -375,24 +408,29 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
 
 /**
  * Set what a finished production building makes, or the recipe a Factory runs, from the next daily cycle (D-50,
- * M2.3). Switching keeps any fraction of a unit (or run) already made; it counts toward the new one.
+ * M2.3). Switching keeps any fraction of a unit (or run) already made; it counts toward the new one. A Factory
+ * loses experience: one stage when the new recipe makes the same goods, all of it otherwise (M2.6, D-124).
  * @param {Object} world - Stellar object.
  * @param {number} buildingId - Instance id.
  * @param {string} product - Good id, one of the building's `products`, or a Factory's recipe id.
  * @param {Object} buildingsData - Building definitions from buildings.json.
  * @param {Object} [recipes={}] - recipes.json, for a Factory's choices.
+ * @param {Object} [internals={}] - Parsed game_internals.json, for a Factory's experience stages.
  * @returns {{success: true, buildingType: string, product: string}|{success: false, reason: string,
  *   buildingType: (string|null)}} Reason `not_built` or `invalid_product`.
  * @example
  * setBuildingProduct(homeWorld, 1, 'cotton', buildingsData); // { success: true, buildingType: 'Farm', product: 'cotton' }
  */
-function setBuildingProduct(world, buildingId, product, buildingsData, recipes = {}) {
+function setBuildingProduct(world, buildingId, product, buildingsData, recipes = {}, internals = {}) {
   const instance = world.buildings.get(buildingId);
   if (!instance) {
     return { success: false, reason: 'not_built', buildingType: null };
   }
   if (!buildingChoices(instance.type, buildingsData?.[instance.type], recipes).includes(product)) {
     return { success: false, reason: 'invalid_product', buildingType: instance.type };
+  }
+  if (instance.product !== product && recipes[product]?.building === instance.type) {
+    world.buildings.setExperience(buildingId, switchedExperience(instance, product, recipes, internals));
   }
   world.buildings.setProduct(buildingId, product);
   return { success: true, buildingType: instance.type, product };
@@ -492,7 +530,10 @@ function setBuildingProductAtCurrentObject(game, buildingId, product) {
 
   const buildingsData = game.getBuildingsData();
   const recipes = game.getRecipes();
-  const result = setBuildingProduct(world, buildingId, product, buildingsData, recipes);
+  const internals = game.getInternals();
+  const stageNow = () => describeExperience(experienceDays(world.buildings.get(buildingId)), internals).stage;
+  const stageBefore = stageNow();
+  const result = setBuildingProduct(world, buildingId, product, buildingsData, recipes, internals);
   const buildingLabel = buildingsData?.[result.buildingType]?.label || result.buildingType || '';
   if (!result.success) {
     return {
@@ -504,14 +545,16 @@ function setBuildingProductAtCurrentObject(game, buildingId, product) {
 
   const recipe = recipes[product];
   if (recipe && recipe.building === result.buildingType) {
+    const stage = stageNow();
+    const vars = { buildingType: buildingLabel, recipeLabel: recipe.label || product, objectName: world.name,
+      stageBefore, stage };
     return {
       success: true,
       buildingId,
       buildingType: result.buildingType,
       product,
       objectId: world.id,
-      message: game.getMessage('construction.recipe_set',
-        { buildingType: buildingLabel, recipeLabel: recipe.label || product, objectName: world.name },
+      message: game.getMessage(stage < stageBefore ? 'construction.recipe_set_experience' : 'construction.recipe_set', vars,
         `${buildingLabel} will run ${recipe.label || product} from tomorrow`)
     };
   }

@@ -97,9 +97,14 @@
   "factories": {
     "comment": {
       "_block": "Factories (src/economy/factories.js, M2.3; D-61, D-108 to D-112). Each day a Factory runs its recipe as often as its capacity, its inputs and the takers for its output allow; inputs come from its company's stock at the world first, then are bought from the world's market. See docs/TUNING.md.",
-      "cashReserve": "Credits, a whole number 0 or more: the default cash a company's factories keep back when buying inputs from the market (D-110). The player sets their own in the company window; this is used until they do. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Range 0-5000. Higher leaves factories idle on thin cash; 0 lets input purchases spend the company down to nothing before wages are due."
+      "cashReserve": "Credits, a whole number 0 or more: the default cash a company's factories keep back when buying inputs from the market (D-110). The player sets their own in the company window; this is used until they do. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Range 0-5000. Higher leaves factories idle on thin cash; 0 lets input purchases spend the company down to nothing before wages are due.",
+      "experience": "What a Factory gains by running one recipe (src/economy/factoryExperience.js, M2.6, D-123, D-124). stageDays: days run (days with at least one run, not calendar days) at which each stage is reached, whole numbers in rising order; at 20, 50, 120, 300, 730 each stage takes about 2.5 times as long as the last, so gains slow down like a log curve. stageBonus: share of runs a day each stage adds, 0 or more; 0.05 over five stages is +25% at the end. Range 0.02-0.1. Shorter stages or a bigger bonus favour old Factories over new ones and push more output into full markets; an empty stageDays or a 0 bonus turns experience off. Switching to a recipe for the same goods drops one stage, any other switch loses all of it, so longer stages also make switching dearer."
     },
-    "cashReserve": 1000
+    "cashReserve": 1000,
+    "experience": {
+      "stageDays": [20, 50, 120, 300, 730],
+      "stageBonus": 0.05
+    }
   },
   "demand": {
     "comment": {

@@ -99,7 +99,8 @@ describe('WorldBuildings', () => {
     buildings.list()[0].outputCarry = 5;
     buildings.queued()[0].ticksRemaining = 0;
 
-    expect(buildings.get(1)).toEqual({ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {} });
+    expect(buildings.get(1)).toEqual({ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {},
+        experienceDays: 0, switchedFrom: null });
     expect(buildings.queued()[0].ticksRemaining).toBe(4);
     expect(buildings.get(2)).toBeNull();
   });
@@ -113,8 +114,10 @@ describe('WorldBuildings', () => {
     buildings.setCarries(2, { outputCarry: 0.75 });
     expect(buildings.setProduct(2, 'yeast')).toBe(true);
 
-    expect(buildings.get(1)).toEqual({ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {} });
-    expect(buildings.get(2)).toEqual({ id: 2, type: 'Farm', product: 'yeast', outputCarry: 0.75, upkeepCarry: { chemicals: 0.5 } });
+    expect(buildings.get(1)).toEqual({ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {},
+        experienceDays: 0, switchedFrom: null });
+    expect(buildings.get(2)).toEqual({ id: 2, type: 'Farm', product: 'yeast', outputCarry: 0.75, upkeepCarry: { chemicals: 0.5 },
+        experienceDays: 0, switchedFrom: null });
     expect(buildings.setProduct(9, 'yeast')).toBe(false);
     expect(() => buildings.setCarries(9, { outputCarry: 1 })).not.toThrow();
   });

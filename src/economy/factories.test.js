@@ -73,7 +73,7 @@ describe('factories (M2.3)', () => {
       expect(getFactoryTuning(loadInternals())).toEqual(DEFAULT_FACTORY_TUNING);
       expect(getFactoryTuning({ factories: { cashReserve: -5 } })).toEqual(DEFAULT_FACTORY_TUNING);
       expect(getFactoryTuning({ factories: { cashReserve: 2.5 } })).toEqual(DEFAULT_FACTORY_TUNING);
-      expect(getFactoryTuning({ factories: { cashReserve: 0 } })).toEqual({ cashReserve: 0 });
+      expect(getFactoryTuning({ factories: { cashReserve: 0 } })).toEqual({ ...DEFAULT_FACTORY_TUNING, cashReserve: 0 });
     });
 
     test('a company uses the default until the player sets its own reserve', () => {

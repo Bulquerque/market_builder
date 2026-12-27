@@ -30,7 +30,8 @@ All interface code lives in this directory tree.
   `maxPerWorld`, one row per building of the type (`createInstanceRow()`, `templates/building-instance.html`)
   with its own crop picker, and `fillProductPicker()` for what a new one makes. Build sends
   `construct-building` with `{ buildingType, product }`; a building's Switch invokes `set-building-product` with
-  `{ buildingId, product }`. A type that can't be built shows the main process's `refusal` instead of Build.
+  `{ buildingId, product }`, then calls `updateLocationDisplay()`: the Buildings button holds the list fetched when
+  the location was last drawn, so anything that changes buildings must redraw it. A type that can't be built shows the main process's `refusal` instead of Build.
   World properties list `buildingSummary` (grouped by type and product, with a count), `constructionSummary`
   and `buildingSlots`
   - **Recipes (M2.3):** a Factory's `products` are its recipes, each with a `recipe` description (`inputs`,
@@ -38,6 +39,10 @@ All interface code lives in this directory tree.
     `showRecipeDetails()` writes `construction.menu.recipe_details` into `.building-recipe-details` (new) or
     `.building-instance-recipe` (each Factory), following the selected option. A Factory with no recipe (built
     before M2.3) says `construction.menu.no_recipe`; Switch sets one through `set-building-product`
+  - **Factory experience (M2.6):** a finished Factory's instance carries `experience` and `outlook` (its own runs,
+    margin and stage by recipe, used for its recipe details). `showExperience()` writes
+    `construction.menu.experience` (or `experience_top`) into `.building-instance-experience`, adding
+    `experience_switch` while the picked recipe would drop a stage
   - **Company cash reserve (M2.3, D-110):** the company window's Finance tab has a Factory Cash Reserve field
     filled from `factoryCashReserve` in the company state; Set Reserve invokes `set-company-cash-reserve`
     through `runMoneyAction()`

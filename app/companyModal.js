@@ -30,11 +30,12 @@
    * @param {Object} context.api - window.api IPC bridge.
    * @param {Function} context.resolveMessageText - Resolve a localized message string.
    * @param {Function} context.refreshCompanyManagementButtons - Refresh company management buttons.
+   * @param {Function} context.updateLocationDisplay - Refresh the location display and the build menu's data.
    * @param {Function} context.loadModal - modalManager.loadModal.
    * @param {Function} context.closeModal - modalManager.closeModal.
    * @returns {void}
    * @example
-   * window.companyModal.init({ api, resolveMessageText, refreshCompanyManagementButtons, loadModal, closeModal });
+   * window.companyModal.init({ api, resolveMessageText, refreshCompanyManagementButtons, updateLocationDisplay, loadModal, closeModal });
    */
   function init(context) {
     _ctx = context || {};
@@ -659,11 +660,13 @@
    * @param {Object[]} products - The option's `products`, each with `recipe`.
    * @param {HTMLElement} detailsEl - Where the text goes.
    * @param {Function} resolveMessageText - Message resolver.
+   * @param {Object<string, Object>} [outlook] - One Factory's own runs and margin by recipe (M2.6), used instead of
+   *   the recipe's, which are a new Factory's.
    * @returns {Promise<void>}
    * @example
    * await showRecipeDetails(select, building.products, item.querySelector('.building-recipe-details'), resolveMessageText);
    */
-  async function showRecipeDetails(select, products, detailsEl, resolveMessageText) {
+  async function showRecipeDetails(select, products, detailsEl, resolveMessageText, outlook) {
     if (!select || !detailsEl) return;
     const listGoods = async (goods) => {
       const parts = [];
@@ -678,13 +681,42 @@
         detailsEl.classList.add('hidden');
         return;
       }
+      const { runsPerDay, perDay } = outlook?.[select.value] || recipe;
       detailsEl.textContent = await resolveMessageText('construction.menu.recipe_details', {
         inputs: await listGoods(recipe.inputs),
         outputs: await listGoods(recipe.outputs),
-        runs: recipe.runsPerDay,
-        perDay: recipe.perDay.toLocaleString()
+        runs: runsPerDay,
+        perDay: perDay.toLocaleString()
       });
       detailsEl.classList.remove('hidden');
+    };
+    select.addEventListener('change', () => render());
+    await render();
+  }
+
+  /**
+   * Show a finished Factory's experience (M2.6), and what a switch would cost while another recipe is picked.
+   * @param {HTMLSelectElement} select - The Factory's recipe picker.
+   * @param {Object} instance - Build menu instance with `product`, `experience` and `outlook`.
+   * @param {HTMLElement} experienceEl - Where the text goes.
+   * @param {Function} resolveMessageText - Message resolver.
+   * @returns {Promise<void>}
+   * @example
+   * await showExperience(select, instance, row.querySelector('.building-instance-experience'), resolveMessageText);
+   */
+  async function showExperience(select, instance, experienceEl, resolveMessageText) {
+    const { experience, outlook } = instance;
+    if (!experience || !instance.product || !experienceEl) return;
+    const render = async () => {
+      const key = experience.nextStageAt === null ? 'experience_top' : 'experience';
+      const parts = [await resolveMessageText(`construction.menu.${key}`, experience)];
+      const after = outlook?.[select.value];
+      if (after && after.stage < experience.stage) {
+        parts.push(await resolveMessageText('construction.menu.experience_switch',
+          { stage: experience.stage, newStage: after.stage, newBonusPercent: after.bonusPercent }));
+      }
+      experienceEl.textContent = parts.join(' ');
+      experienceEl.classList.remove('hidden');
     };
     select.addEventListener('change', () => render());
     await render();
@@ -765,7 +797,9 @@
           status.textContent = await resolveMessageText('construction.menu.no_recipe');
           status.classList.remove('hidden');
         }
-        await showRecipeDetails(select, products, row.querySelector('.building-instance-recipe'), resolveMessageText);
+        await showRecipeDetails(select, products, row.querySelector('.building-instance-recipe'), resolveMessageText,
+          instance.outlook);
+        await showExperience(select, instance, row.querySelector('.building-instance-experience'), resolveMessageText);
       }
       if (instance.built && products.length > 1) {
         const switchButton = row.querySelector('.building-instance-switch');
@@ -778,7 +812,8 @@
 
   /**
    * Ask the main process to switch what one finished building makes, close the build menu, and show the result
-   * in the console.
+   * in the console. A switch redraws the location, which fetches the build menu's data again: the Buildings
+   * button would otherwise reopen the menu with the old choice until the next day.
    * @param {number} buildingId - The building's instance id at this world.
    * @param {string} product - Good id to make from tomorrow.
    * @returns {Promise<void>}
@@ -787,12 +822,19 @@
    */
   async function switchBuildingProduct(buildingId, product) {
     _ctx.closeModal();
+    let result;
     try {
-      const result = await _ctx.api.invoke('set-building-product', { buildingId, product });
+      result = await _ctx.api.invoke('set-building-product', { buildingId, product });
       _ctx.addMessage(result?.success ? result.message : result?.reason);
     } catch (error) {
       window.gameHelpers.logClientError('Error switching building product:', error);
       _ctx.addMessage(await _ctx.resolveMessageText('construction.product_error'));
+    }
+    if (!result?.success || !_ctx.updateLocationDisplay) return;
+    try {
+      await _ctx.updateLocationDisplay();
+    } catch (error) {
+      window.gameHelpers.logClientError('Error redrawing the location after a switch:', error);
     }
   }
 

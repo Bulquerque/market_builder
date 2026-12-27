@@ -86,14 +86,16 @@ function formatReport(result) {
   lines.push('', 'Buildings (net = revenue - upkeep - inputs; payback = cost / daily net)');
   lines.push(...table(
     ['world', 'id', 'type', 'copy', 'makes', 'cost', 'revenue', 'upkeep', 'inputs', 'net', 'sold', 'full',
-      'net/day', 'late/day', 'payback'],
+      'net/day', 'late/day', 'exp', 'payback'],
     summary.buildings.map((row) => [row.worldName, row.buildingId, row.type, row.copy, row.products.join('/') || '-',
       row.cost === null ? null : `${formatNumber(row.cost)}${row.granted ? '*' : ''}`, row.revenue, row.upkeep,
       row.inputs ?? 0, row.net, row.sellThrough, row.fullDays === null ? '-' : `${row.fullDays}d`, row.dailyNet, row.lateDailyNet,
+      typeof row.experienceDays === 'number' ? `${row.experienceDays}d` : '-',
       row.paybackDays === null ? 'never' : `${row.paybackDays}d`])
   ).map((line) => `  ${line}`));
   lines.push('  * granted at the start; cost is what building it would have cost on day 0');
   lines.push('  full: days its market ended at the stock cap, buying no more of its product (D-79)');
+  lines.push('  exp: days a Factory ran its recipe, which raise its runs a day in stages (M2.6, D-123)');
   lines.push('  inputs: what a Factory paid its market for inputs (M2.3), or a Retail Center for goods it resold (M2.4);');
   lines.push('  goods its own buildings supplied cost nothing (D-61), so in a chain the supplier earns nothing on them');
   lines.push('  and a Retail Center earns the retail price on them: read the world\'s net');

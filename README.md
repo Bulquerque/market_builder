@@ -407,6 +407,15 @@ the company's next factory on the same world, then into storage if you hold that
 chain on one world (wheat → flour → bread) runs end to end in a single day. A Factory makes about what one large
 world's people buy of its product: a bakery on a Farm World bakes about 60 bread a day.
 
+Some goods have more than one recipe: chemicals come from crude oil or natural gas, plastics from natural gas or
+crude oil (with chemicals). One is a little dearer at normal prices, so it pays when the usual input is dear or
+scarce locally. When recipes share a product, its value comes from the cheapest one.
+
+A Factory gains experience on days it runs: 5% more runs a day at 20, 50, 120, 300 and 730 days run. Switching to
+another recipe for the same goods costs one stage; any other switch loses it all. Switching back before the Factory
+next runs costs nothing. The build menu shows each Factory's stage and what a switch would cost. More output isn't
+always more money: once a world has all it wants of a good, extra units lower the price.
+
 ### Retail
 
 Every world's people buy a basket of finished goods each day: basic goods (bread, clothing, glassware) everywhere,

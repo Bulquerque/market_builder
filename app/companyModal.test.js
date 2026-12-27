@@ -723,10 +723,56 @@ describe('companyModal', () => {
         expect(rows[1].querySelector('.building-instance-switch').classList.contains('hidden')).toBe(false);
       });
 
+      test('a Factory row shows its experience, its own runs, and what a switch costs (M2.6)', async () => {
+        const experienced = { ...factory.instances[0],
+          experience: { days: 63, stage: 2, stages: 5, bonusPercent: 10, nextStageAt: 120 },
+          outlook: {
+            lumber: { runsPerDay: 6.6, perDay: 210, stage: 2, bonusPercent: 10 },
+            flour: { runsPerDay: 6, perDay: 200, stage: 0, bonusPercent: 0 }
+          } };
+        await companyModal.openBuildingsModal(world, [{ ...factory, instances: [experienced] }]);
+        const row = document.querySelector('#buildings-list .building-instance');
+        const text = row.querySelector('.building-instance-experience');
+
+        expect(text.textContent).toBe('Experience: stage 2 of 5, +10% runs (63 days run; next stage at 120).');
+        expect(row.querySelector('.building-instance-recipe').textContent).toContain('6.6 runs a day here, about 210 cr');
+
+        const select = row.querySelector('.building-instance-select');
+        select.value = 'flour';
+        select.dispatchEvent(new Event('change'));
+        await flush();
+        expect(text.textContent).toContain('Switching drops experience from stage 2 to stage 0 (+0% runs).');
+        expect(messages.missingKeys).toEqual([]);
+      });
+
+      test('a Factory at the last stage names no next one (M2.6)', async () => {
+        const top = { ...factory.instances[0],
+          experience: { days: 800, stage: 5, stages: 5, bonusPercent: 25, nextStageAt: null }, outlook: {} };
+        await companyModal.openBuildingsModal(world, [{ ...factory, instances: [top] }]);
+        expect(document.querySelector('.building-instance-experience').textContent)
+          .toBe('Experience: stage 5 of 5, +25% runs (800 days run).');
+      });
+
       test('a building that makes nothing has no picker', async () => {
         await companyModal.openBuildingsModal({ id: 2, name: 'Factory World' }, [mine]);
         expect(document.querySelector('#buildings-list .building-product').classList.contains('hidden')).toBe(true);
       });
+    });
+
+    test('a switch redraws the location, so reopening the menu shows the new choice; a refused one does not', async () => {
+      mockContext.updateLocationDisplay.mockClear();
+      mockApi.invoke.mockResolvedValueOnce({ success: false, reason: 'No.' });
+      await companyModal.switchBuildingProduct(1, 'gold');
+      expect(mockContext.updateLocationDisplay).not.toHaveBeenCalled();
+
+      mockApi.invoke.mockResolvedValueOnce({ success: true, message: 'Done.' });
+      await companyModal.switchBuildingProduct(1, 'cotton');
+      expect(mockContext.updateLocationDisplay).toHaveBeenCalledTimes(1);
+
+      mockApi.invoke.mockResolvedValueOnce({ success: true, message: 'Done.' });
+      mockContext.updateLocationDisplay.mockRejectedValueOnce(new Error('no display'));
+      await companyModal.switchBuildingProduct(1, 'cotton');
+      expect(mockContext.addMessage).toHaveBeenLastCalledWith('Done.');
     });
 
     test('a refused or failed switch is reported in the console', async () => {

@@ -16,6 +16,7 @@
  * company's cash above its reserve (`factory_input`, D-110). Runs are partial when inputs or cash run short.
  * Outputs go to the planned own consumers, then storage if held, then the market (`production_sale`); anything
  * left over stays in stock for tomorrow.
+ * A day with at least one run counts toward the Factory's experience, which adds to its runs a day (M2.6, D-123).
  * Money moves only through `money.transfer()` (via `tradeWithMarket()`), stock only through the company's methods.
  */
 
@@ -26,6 +27,7 @@ const { buildingProducts, dailyUpkeepCredits, dailyUpkeepGoods } = require('./pr
 const { stockRoom, unitsThatFit, stockUnitValue } = require('./companyStock');
 const { goodMass } = require('../goods');
 const { splitWhole, tradeWithMarket } = require('./marketTrade');
+const { experienceFactor } = require('./factoryExperience');
 const { DEFAULT_FACTORY_TUNING, getFactoryTuning, companyCashReserve } = require('./factoryTuning');
 
 /**
@@ -74,17 +76,18 @@ function instanceRecipe(instance, recipes) {
 }
 
 /**
- * A Factory's runs a day on a world, unrounded (D-91, D-92).
+ * A Factory's runs a day on a world, unrounded (D-91, D-92), with its experience if an instance is given (D-123).
  * @param {Object} world - Stellar object with `productivityModifiers`.
  * @param {Object} buildingData - Building definition with `manufactorUnits`.
  * @param {Object} recipe - The recipe it runs.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
+ * @param {Object|null} [instance=null] - The Factory, for its experience; a new one has none.
  * @returns {number} Runs a day.
  * @example
- * factoryRunsPerDay(farmWorld, buildingsData.Factory, recipes.flour, internals); // 30 (food 10)
+ * factoryRunsPerDay(farmWorld, buildingsData.Factory, recipes.flour, internals); // 6 (food 10)
  */
-function factoryRunsPerDay(world, buildingData, recipe, internals = {}) {
-  return runsPerDay(buildingData, recipeRating(world, recipe), internals);
+function factoryRunsPerDay(world, buildingData, recipe, internals = {}, instance = null) {
+  return runsPerDay(buildingData, recipeRating(world, recipe), internals) * experienceFactor(instance, internals);
 }
 
 /**
@@ -174,7 +177,7 @@ function planFactories(world, ctx, ownDemand = {}) {
     const recipe = instanceRecipe(instance, ctx.recipes);
     if (!recipe || !(Number(buildingData.manufactorUnits) > 0)) continue;
     const { whole, carry } = splitWhole((instance.outputCarry || 0) +
-      factoryRunsPerDay(world, buildingData, recipe, ctx.internals));
+      factoryRunsPerDay(world, buildingData, recipe, ctx.internals, instance));
     world.buildings.setCarries(instance.id, { outputCarry: carry });
     factories.push({ instance, buildingData, recipe, stage: recipeStage(recipe, ctx.goodsData), capacity: whole,
       planned: 0, toOwn: {} });
@@ -305,6 +308,7 @@ function runFactory(world, entry, ctx) {
     result.used[goodName] = runs * perRun;
   }
   result.made = runs;
+  world.buildings.addExperienceDay(instance.id);
   for (const [goodName, perRun] of Object.entries(recipe.outputs)) {
     let units = runs * perRun;
     result.outputs[goodName] = units;
@@ -342,12 +346,13 @@ function runFactory(world, entry, ctx) {
  * @param {Object} buildingData - The Factory's definition.
  * @param {Object} goodsData - Goods catalog.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
- * @returns {{runsPerDay: number, perDay: number}} Whole runs a day (rounded down) and credits a day (rounded).
+ * @param {Object|null} [instance=null] - The Factory, for its experience; a new one has none.
+ * @returns {{runsPerDay: number, perDay: number}} Runs a day (to a tenth) and credits a day (rounded).
  * @example
- * projectedMargin(farmWorld, recipes.flour, buildingsData.Factory, goodsData, internals); // { runsPerDay: 30, perDay: 1150 }
+ * projectedMargin(farmWorld, recipes.flour, buildingsData.Factory, goodsData, internals); // { runsPerDay: 6, perDay: 214 }
  */
-function projectedMargin(world, recipe, buildingData, goodsData, internals = {}) {
-  const runs = factoryRunsPerDay(world, buildingData, recipe, internals);
+function projectedMargin(world, recipe, buildingData, goodsData, internals = {}, instance = null) {
+  const runs = factoryRunsPerDay(world, buildingData, recipe, internals, instance);
   const buyPrice = (goodName) => {
     const priceCtx = world?.marketState ? pricingContext(world, goodName, goodsData, internals) : null;
     return priceCtx
@@ -359,7 +364,7 @@ function projectedMargin(world, recipe, buildingData, goodsData, internals = {})
   const perRun = sum(recipe.outputs, (goodName) => stockUnitValue(world, goodName, goodsData, internals)) -
     sum(recipe.inputs, buyPrice);
   return {
-    runsPerDay: Math.floor(runs + 1e-9),
+    runsPerDay: Math.round(runs * 10) / 10,
     perDay: Math.round(runs * perRun - dailyUpkeepCredits(buildingData, internals))
   };
 }

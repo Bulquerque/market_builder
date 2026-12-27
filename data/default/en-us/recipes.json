@@ -41,6 +41,13 @@
     "inputs": { "crudeOil": 2 },
     "outputs": { "chemicals": 2 }
   },
+  "chemicalsFromGas": {
+    "label": "Reform natural gas into chemicals",
+    "building": "Factory",
+    "category": "chemicals",
+    "inputs": { "naturalGas": 3 },
+    "outputs": { "chemicals": 2 }
+  },
   "silicon": {
     "label": "Purify silica into silicon",
     "building": "Factory",
@@ -60,6 +67,13 @@
     "building": "Factory",
     "category": "chemicals",
     "inputs": { "naturalGas": 2, "chemicals": 1 },
+    "outputs": { "plastics": 2 }
+  },
+  "plasticsFromOil": {
+    "label": "Make plastics from crude oil",
+    "building": "Factory",
+    "category": "chemicals",
+    "inputs": { "crudeOil": 2, "chemicals": 1 },
     "outputs": { "plastics": 2 }
   },
   "metalComponents": {

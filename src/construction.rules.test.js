@@ -263,7 +263,8 @@ describe('construction rules', () => {
       const creditsBefore = world.buildingCredits;
 
       expect(grantBuilding(world, 'Farm', realBuildings)).toBe(true);
-      expect(world.buildings.list()).toEqual([{ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {} }]);
+      expect(world.buildings.list()).toEqual([{ id: 1, type: 'Farm', product: 'wheat', outputCarry: 0, upkeepCarry: {},
+        experienceDays: 0, switchedFrom: null }]);
       expect(world.buildings.queued()).toEqual([]);
       expect(world.buildingCredits).toBe(creditsBefore);
     });
