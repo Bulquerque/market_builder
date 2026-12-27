@@ -759,6 +759,22 @@ describe('companyModal', () => {
       });
     });
 
+    test('a switch redraws the location, so reopening the menu shows the new choice; a refused one does not', async () => {
+      mockContext.updateLocationDisplay.mockClear();
+      mockApi.invoke.mockResolvedValueOnce({ success: false, reason: 'No.' });
+      await companyModal.switchBuildingProduct(1, 'gold');
+      expect(mockContext.updateLocationDisplay).not.toHaveBeenCalled();
+
+      mockApi.invoke.mockResolvedValueOnce({ success: true, message: 'Done.' });
+      await companyModal.switchBuildingProduct(1, 'cotton');
+      expect(mockContext.updateLocationDisplay).toHaveBeenCalledTimes(1);
+
+      mockApi.invoke.mockResolvedValueOnce({ success: true, message: 'Done.' });
+      mockContext.updateLocationDisplay.mockRejectedValueOnce(new Error('no display'));
+      await companyModal.switchBuildingProduct(1, 'cotton');
+      expect(mockContext.addMessage).toHaveBeenLastCalledWith('Done.');
+    });
+
     test('a refused or failed switch is reported in the console', async () => {
       mockApi.invoke.mockResolvedValueOnce({ success: false, reason: 'Farm can\'t make that.' });
       await companyModal.switchBuildingProduct(1, 'gold');

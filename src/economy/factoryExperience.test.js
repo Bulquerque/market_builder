@@ -136,6 +136,10 @@ describe('factory experience (M2.6, D-123, D-124)', () => {
     landPlayerAt(game, HOME_WORLD_ID);
     const result = game.setBuildingProductAtCurrentObject(FACTORY_ID, 'chemicalsFromGas');
     expect(result.message).toContain('drops from stage 3 to stage 2');
+    // Fetched again the same day, the build menu shows the new recipe and what is left of its experience.
+    const [factory] = game.getBuildableBuildingsForCurrentObject().find(({ type }) => type === 'Factory').instances;
+    expect(factory).toEqual(expect.objectContaining({ product: 'chemicalsFromGas',
+      experience: expect.objectContaining({ stage: 2 }) }));
     expect(game.setBuildingProductAtCurrentObject(FACTORY_ID, 'chemicals').message).not.toContain('experience');
   });
 

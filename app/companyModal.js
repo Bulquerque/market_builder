@@ -30,11 +30,12 @@
    * @param {Object} context.api - window.api IPC bridge.
    * @param {Function} context.resolveMessageText - Resolve a localized message string.
    * @param {Function} context.refreshCompanyManagementButtons - Refresh company management buttons.
+   * @param {Function} context.updateLocationDisplay - Refresh the location display and the build menu's data.
    * @param {Function} context.loadModal - modalManager.loadModal.
    * @param {Function} context.closeModal - modalManager.closeModal.
    * @returns {void}
    * @example
-   * window.companyModal.init({ api, resolveMessageText, refreshCompanyManagementButtons, loadModal, closeModal });
+   * window.companyModal.init({ api, resolveMessageText, refreshCompanyManagementButtons, updateLocationDisplay, loadModal, closeModal });
    */
   function init(context) {
     _ctx = context || {};
@@ -811,7 +812,8 @@
 
   /**
    * Ask the main process to switch what one finished building makes, close the build menu, and show the result
-   * in the console.
+   * in the console. A switch redraws the location, which fetches the build menu's data again: the Buildings
+   * button would otherwise reopen the menu with the old choice until the next day.
    * @param {number} buildingId - The building's instance id at this world.
    * @param {string} product - Good id to make from tomorrow.
    * @returns {Promise<void>}
@@ -820,12 +822,19 @@
    */
   async function switchBuildingProduct(buildingId, product) {
     _ctx.closeModal();
+    let result;
     try {
-      const result = await _ctx.api.invoke('set-building-product', { buildingId, product });
+      result = await _ctx.api.invoke('set-building-product', { buildingId, product });
       _ctx.addMessage(result?.success ? result.message : result?.reason);
     } catch (error) {
       window.gameHelpers.logClientError('Error switching building product:', error);
       _ctx.addMessage(await _ctx.resolveMessageText('construction.product_error'));
+    }
+    if (!result?.success || !_ctx.updateLocationDisplay) return;
+    try {
+      await _ctx.updateLocationDisplay();
+    } catch (error) {
+      window.gameHelpers.logClientError('Error redrawing the location after a switch:', error);
     }
   }
 

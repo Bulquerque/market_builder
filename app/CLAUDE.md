@@ -30,7 +30,8 @@ All interface code lives in this directory tree.
   `maxPerWorld`, one row per building of the type (`createInstanceRow()`, `templates/building-instance.html`)
   with its own crop picker, and `fillProductPicker()` for what a new one makes. Build sends
   `construct-building` with `{ buildingType, product }`; a building's Switch invokes `set-building-product` with
-  `{ buildingId, product }`. A type that can't be built shows the main process's `refusal` instead of Build.
+  `{ buildingId, product }`, then calls `updateLocationDisplay()`: the Buildings button holds the list fetched when
+  the location was last drawn, so anything that changes buildings must redraw it. A type that can't be built shows the main process's `refusal` instead of Build.
   World properties list `buildingSummary` (grouped by type and product, with a count), `constructionSummary`
   and `buildingSlots`
   - **Recipes (M2.3):** a Factory's `products` are its recipes, each with a `recipe` description (`inputs`,
