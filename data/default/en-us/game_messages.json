@@ -163,7 +163,8 @@
     },
     "notices": {
       "construction_complete": "Construction of {buildingLabel} finished at {objectName}."
-    }
+    },
+    "day_summary_factories": "Day {dayOfWeek} · Week {week}: your worlds earned {revenue} cr in sales, paid {inputs} cr for factory inputs and {upkeep} cr in upkeep (net {net} cr)."
   },
   "passengers": {
     "stellar_object_missing": "Stellar object not found",
@@ -328,8 +329,13 @@
       "type_count": "{count} of {max} here",
       "instance_name": "{label} {number}",
       "instance_ticks": "Under construction, {ticksRemaining} ticks left",
-      "new_product_label": "A new one makes:"
-    }
+      "new_product_label": "A new one makes:",
+      "recipe_label": "Recipe:",
+      "new_recipe_label": "Recipe for a new one:",
+      "recipe_details": "Uses {inputs}; makes {outputs}. {runs} runs a day here, about {perDay} cr a day at today's prices (less if the market fills; your own buildings' goods cost nothing).",
+      "no_recipe": "No recipe yet: pick one and Switch."
+    },
+    "recipe_set": "{buildingType} at {objectName} will run “{recipeLabel}” from tomorrow."
   },
   "company_stock": {
     "modal_title": "Owner Stockpile",
@@ -405,7 +411,10 @@
       "issue_shares": "Issue Shares:",
       "issue_shares_action": "Issue Shares",
       "invest": "Invest Your Credits:",
-      "invest_action": "Invest"
+      "invest_action": "Invest",
+      "factory_reserve": "Factory Cash Reserve:",
+      "factory_reserve_action": "Set Reserve",
+      "factory_reserve_help": "Factories stop buying inputs from the market when company cash would fall below this."
     },
     "results": {
       "invalid_amount": "Enter a whole number of credits greater than 0.",
@@ -418,7 +427,9 @@
       "loan_repaid": "{companyName} repaid {amount} cr to the bank.",
       "request_failed": "The request could not be completed.",
       "invalid_rate": "Enter a repayment rate of 0% or more.",
-      "rate_set": "Loan #{loanId} will repay {rate}% at a time."
+      "rate_set": "Loan #{loanId} will repay {rate}% at a time.",
+      "invalid_reserve": "Enter a whole number of credits, 0 or more.",
+      "reserve_set": "{companyName}'s factories will keep {amount} cr back when buying inputs."
     },
     "loans": {
       "heading": "Loan Management",

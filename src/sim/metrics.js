@@ -113,7 +113,7 @@ function createTracker(scenario) {
       const key = `${summary.worldId}:${entry.buildingId}`;
       if (!buildings.has(key)) {
         buildings.set(key, { worldId: summary.worldId, worldName: summary.worldName, buildingId: entry.buildingId,
-          type: entry.buildingType, products: new Set(), revenue: 0, upkeep: 0, made: 0, capacity: 0, fullDays: 0,
+          type: entry.buildingType, products: new Set(), revenue: 0, upkeep: 0, inputs: 0, made: 0, capacity: 0, fullDays: 0,
           producer: false, nets: [] });
       }
       const record = buildings.get(key);
@@ -124,15 +124,16 @@ function createTracker(scenario) {
       if (entry.full) record.fullDays += 1;
       record.revenue += entry.revenue;
       record.upkeep += entry.upkeep;
+      record.inputs += entry.inputs || 0;
       record.made += entry.made;
       record.capacity += entry.capacity;
-      record.nets.push(entry.revenue - entry.upkeep);
+      record.nets.push(entry.revenue - entry.upkeep - (entry.inputs || 0));
     }
   };
 
   const startWorld = (world) => {
     worlds.set(world.id, { worldId: world.id, worldName: world.name, owner: world.owner, revenue: 0, upkeep: 0,
-      growth: 0, walletRange: extendRange(null, world.getBalance()) });
+      inputs: 0, growth: 0, walletRange: extendRange(null, world.getBalance()) });
   };
   // Worlds a company owns before day 1 start their wallet range from today's balance.
   game.getUniverse().stellarObjects
@@ -147,6 +148,7 @@ function createTracker(scenario) {
     record.owner = summary.owner;
     record.revenue += summary.revenue;
     record.upkeep += summary.upkeep;
+    record.inputs += summary.inputs || 0;
     record.growth += growthPaid;
     record.walletRange = extendRange(record.walletRange, game.findStellarObject(summary.worldId).getBalance());
   };
@@ -215,7 +217,8 @@ function createTracker(scenario) {
           granted: Boolean(placed?.granted),
           revenue: record.revenue,
           upkeep: record.upkeep,
-          net: record.revenue - record.upkeep,
+          inputs: record.inputs,
+          net: record.revenue - record.upkeep - record.inputs,
           sellThrough: record.capacity > 0 ? Math.round((record.made / record.capacity) * 100) / 100 : null,
           fullDays: record.producer ? record.fullDays : null,
           dailyNet,
@@ -225,8 +228,8 @@ function createTracker(scenario) {
       });
     const worldRows = [...worlds.values()].map((record) => ({
       ...record,
-      net: record.revenue - record.upkeep,
-      dailyNet: days > 0 ? Math.round(((record.revenue - record.upkeep) / days) * 10) / 10 : 0
+      net: record.revenue - record.upkeep - record.inputs,
+      dailyNet: days > 0 ? Math.round(((record.revenue - record.upkeep - record.inputs) / days) * 10) / 10 : 0
     }));
     const priceRows = Object.fromEntries(goods.map((goodName) => [goodName, {
       home: prices[goodName].home,

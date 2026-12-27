@@ -1,4 +1,5 @@
-const { createTestGame, landPlayerAt } = require('./testFixtures');
+const { createTestGame, landPlayerAt, giveCredits } = require('./testFixtures');
+const { grantBuilding } = require('./construction');
 
 /** The test universe's Farm World, in System 3, owned by the player's company with one Farm (id 1). */
 const HOME_WORLD_ID = 3;
@@ -30,12 +31,14 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
       expect(game.auditMoney().balanced).toBe(true);
     });
 
-    test('without a choice a production building gets its first product; others get none', () => {
+    test('without a choice a production building gets its first product, a Factory its first recipe; others get none', () => {
       const { game } = landedAtHome();
+      giveCredits(game.getPlayer().corporation, 20000, game.getMoney());
 
       expect(game.buildBuildingAtCurrentObject('Farm').product).toBe('wheat');
       expect(game.buildBuildingAtCurrentObject('Mine').product).toBe('metalOre');
-      expect(game.buildBuildingAtCurrentObject('Factory')).toEqual(expect.objectContaining({ product: null }));
+      expect(game.buildBuildingAtCurrentObject('Warehouse')).toEqual(expect.objectContaining({ product: null }));
+      expect(game.buildBuildingAtCurrentObject('Factory')).toEqual(expect.objectContaining({ product: 'flour' }));
     });
 
     test('a product the building can\'t make is refused before anything is paid', () => {
@@ -134,4 +137,62 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
       expect(createTestGame().getBuildableBuildingsForCurrentObject()).toEqual([]);
     });
   });
+
+  describe('Factory recipes (M2.3)', () => {
+    test('a Factory is built with the chosen recipe; a good or another building\'s recipe is refused', () => {
+      const { game, world } = landedAtHome();
+      giveCredits(game.getPlayer().corporation, 20000, game.getMoney());
+
+      expect(game.buildBuildingAtCurrentObject('Factory', 'bread')).toEqual(
+        expect.objectContaining({ success: true, product: 'bread' }));
+      expect(game.buildBuildingAtCurrentObject('Factory', 'wheat')).toEqual(expect.objectContaining({ success: false }));
+      expect(game.buildBuildingAtCurrentObject('Farm', 'flour')).toEqual(expect.objectContaining({ success: false }));
+      expect(world.buildings.queued()).toHaveLength(1);
+      expect(game.auditMoney().balanced).toBe(true);
+    });
+
+    test('the build menu offers a Factory\'s recipes with what they use, make and earn here', () => {
+      const { game } = landedAtHome();
+      const factory = game.getBuildableBuildingsForCurrentObject().find((option) => option.type === 'Factory');
+
+      expect(factory.products.map(({ goodName }) => goodName)).toEqual(Object.keys(game.getRecipes()));
+      const flour = factory.products.find(({ goodName }) => goodName === 'flour');
+      expect(flour).toEqual({
+        goodName: 'flour',
+        label: 'Mill wheat into flour',
+        recipe: {
+          inputs: [{ goodName: 'wheat', label: 'Wheat', quantity: 4 }],
+          outputs: [{ goodName: 'flour', label: 'Flour', quantity: 4 }],
+          runsPerDay: 30,
+          perDay: expect.any(Number)
+        }
+      });
+    });
+
+    test('switching a Factory\'s recipe says it will run the new one from tomorrow (D-50)', () => {
+      const { game, world } = landedAtHome();
+      grantBuilding(world, 'Factory', game.getBuildingsData(), game.getRecipes());
+      const id = world.buildings.list().at(-1).id;
+
+      const result = game.setBuildingProductAtCurrentObject(id, 'lumber');
+
+      expect(result).toEqual(expect.objectContaining({ success: true, product: 'lumber',
+        message: expect.stringContaining('Saw wood into lumber') }));
+      expect(world.buildings.get(id).product).toBe('lumber');
+      expect(game.setBuildingProductAtCurrentObject(id, 'wheat')).toEqual(expect.objectContaining({ success: false }));
+    });
+
+    test('a Factory built before M2.3 shows no recipe in the menu until one is set', () => {
+      const { game, world } = landedAtHome();
+      grantBuilding(world, 'Factory', game.getBuildingsData(), game.getRecipes());
+      const id = world.buildings.list().at(-1).id;
+      world.buildings.setProduct(id, null);
+
+      const factory = game.getBuildableBuildingsForCurrentObject().find((option) => option.type === 'Factory');
+
+      expect(factory.instances).toEqual([expect.objectContaining({ id, product: null, built: true })]);
+      expect(game.setBuildingProductAtCurrentObject(id, 'flour').success).toBe(true);
+    });
+  });
 });
+

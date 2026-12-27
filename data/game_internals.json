@@ -94,6 +94,13 @@
     "markup": 1.9,
     "referenceRating": 5
   },
+  "factories": {
+    "comment": {
+      "_block": "Factories (src/economy/factories.js, M2.3; D-61, D-108 to D-112). Each day a Factory runs its recipe as often as its capacity, its inputs and the takers for its output allow; inputs come from its company's stock at the world first, then are bought from the world's market. See docs/TUNING.md.",
+      "cashReserve": "Credits, a whole number 0 or more: the default cash a company's factories keep back when buying inputs from the market (D-110). The player sets their own in the company window; this is used until they do. At 1000 a company keeps about a week of one Farm's and one Factory's wages and energy. Range 0-5000. Higher leaves factories idle on thin cash; 0 lets input purchases spend the company down to nothing before wages are due."
+    },
+    "cashReserve": 1000
+  },
   "demand": {
     "comment": {
       "_block": "What populations consume each day (src/economy/demand.js). Each world's daily demand for a good is its basket amount × the world's demand scale, max(0, log10(population) − 4): about 6.5 on a Farm World, 5.5 on an Earth-like world, 0 to 0.25 on a Trading Post. See docs/TUNING.md.",

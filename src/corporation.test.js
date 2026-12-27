@@ -57,6 +57,25 @@ describe('Corporation', () => {
     });
   });
 
+  describe('factory cash reserve (M2.3, D-110)', () => {
+    const corporation = new Corporation('Reserve Co', '');
+
+    test('is the default until set, and round-trips through a save', () => {
+      expect(corporation.getFactoryCashReserve(1000)).toBe(1000);
+      corporation.setFactoryCashReserve(0);
+      expect(corporation.getFactoryCashReserve(1000)).toBe(0);
+      corporation.setFactoryCashReserve(3200);
+      const restored = Corporation.fromJSON(JSON.parse(JSON.stringify(corporation)));
+      expect(restored.getFactoryCashReserve(1000)).toBe(3200);
+    });
+
+    test('a company saved before M2.3 has none, so it uses the default', () => {
+      const saved = JSON.parse(JSON.stringify(new Corporation('Old Co', '')));
+      delete saved.factoryCashReserve;
+      expect(Corporation.fromJSON(saved).getFactoryCashReserve(1000)).toBe(1000);
+    });
+  });
+
   describe('checkName', () => {
     test('accepts a new name, trimmed', () => {
       expect(Corporation.checkName('  Acme Hauling ', ['Rival Co']))

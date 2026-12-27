@@ -98,7 +98,7 @@ function buildUniverse(galaxy, internals, settings) {
  */
 function estimateBuildCost(game, world, type) {
   const option = getBuildOptions(world, game.getBuildingsData(), game.getMarket().getGoodsData(),
-    game.getInternals()).find((candidate) => candidate.type === type);
+    game.getInternals(), undefined, game.getRecipes()).find((candidate) => candidate.type === type);
   if (!option) return null;
   return Number(option.buildCost?.credits || 0) + Number(option.goodsTotal || 0);
 }
@@ -152,7 +152,8 @@ function placeBuilds(game, company, homeWorld, builds, extraWorlds = new Map()) 
     galaxy: game.getGalaxy(),
     getMessage: (key, vars, fallback) => game.getMessage(key, vars, fallback)
   });
-  const pricing = { goodsData: game.getMarket().getGoodsData(), internals: game.getInternals() };
+  const pricing = { goodsData: game.getMarket().getGoodsData(), internals: game.getInternals(),
+    recipes: game.getRecipes() };
   return builds.map(({ type, product, world: className }) => {
     const world = className ? extraWorlds.get(className) : homeWorld;
     if (!world) {

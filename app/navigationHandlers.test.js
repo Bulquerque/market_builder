@@ -978,8 +978,25 @@ describe('navigationHandlers', () => {
 
       const summaries = mockContext.addMessage.mock.calls.filter(([key]) => key === 'message:time.day_summary');
       expect(summaries).toEqual([
-        ['message:time.day_summary', { dayOfWeek: 1, week: 2, revenue: 240, upkeep: 35, net: 205 }]
+        ['message:time.day_summary', { dayOfWeek: 1, week: 2, revenue: 240, upkeep: 35, inputs: 0, net: 205 }]
       ]);
+    });
+
+    test('a day on which factories bought inputs names them (M2.3)', async () => {
+      mockApi.invoke.mockResolvedValue({
+        ...success,
+        mode: 'days',
+        notices: [],
+        days: [
+          { day: 8, dayOfWeek: 1, week: 2, player: { revenue: 900, upkeep: 135, inputs: 300, net: 465, buildings: 2 } }
+        ]
+      });
+
+      await navigationHandlers.handleAdvance({ mode: 'days', days: 1 });
+
+      expect(mockContext.addMessage).toHaveBeenCalledWith('message:time.day_summary_factories',
+        { dayOfWeek: 1, week: 2, revenue: 900, upkeep: 135, inputs: 300, net: 465 });
+      expect(mockContext.addMessage).not.toHaveBeenCalledWith('message:time.day_summary', expect.anything());
     });
 
     test('the time buttons are command buttons', () => {

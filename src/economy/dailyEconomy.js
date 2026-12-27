@@ -27,10 +27,11 @@ function runWorldsStep({ game, report }) {
     galaxy: game.getGalaxy(),
     goodsData: game.getMarket().getGoodsData(),
     buildingsData: game.getBuildingsData(),
+    recipes: game.getRecipes(),
     internals: game.getInternals()
   };
   const playerCompanies = new Set(game.getPlayer()?.getOwnedCorporations?.(game.getCorporations()) || []);
-  const player = { revenue: 0, upkeep: 0, net: 0, buildings: 0 };
+  const player = { revenue: 0, upkeep: 0, inputs: 0, net: 0, buildings: 0 };
   report.worlds = [];
 
   for (const world of game.getUniverse()?.stellarObjects || []) {
@@ -42,11 +43,12 @@ function runWorldsStep({ game, report }) {
     if (playerCompanies.has(company)) {
       player.revenue += summary.revenue;
       player.upkeep += summary.upkeep;
+      player.inputs += summary.inputs || 0;
       player.buildings += summary.production.length;
     }
   }
 
-  player.net = player.revenue - player.upkeep;
+  player.net = player.revenue - player.upkeep - player.inputs;
   report.player = player;
 }
 

@@ -5,7 +5,8 @@
  * value is markup × (its recipe's input values + the processing cost of one run), split evenly across the
  * recipe's outputs and rounded up to a whole credit, so a factory buying inputs and selling output at ideal
  * prices clears the viability test (`src/content.test.js`). Each good also gets a `stage`: 0 for goods
- * without a recipe, otherwise its recipe's stage.
+ * without a recipe, otherwise its recipe's stage; and, for factories' demand (M2.3, D-112), `usedBy` (recipes that
+ * use it) and `madeBy` (buildings and recipes that make it).
  * Every reader of goods data uses this catalog (`Market.getGoodsData()`), never goods.json directly.
  */
 
@@ -47,7 +48,8 @@ function outputValues(recipe, values, buildingsData, internals) {
  * @param {Object} recipes - recipes.json.
  * @param {Object} buildingsData - buildings.json.
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
- * @returns {Object<string, Object>} Goods by id, each a copy with `value` and `stage` (not frozen).
+ * @returns {Object<string, Object>} Goods by id, each a copy with `value`, `stage`, `usedBy` (`recipeUses()`) and
+ *   `madeBy` (`goodMakers()`); not frozen.
  * @throws {Error} When the recipes are invalid or loop, listing every problem.
  * @example
  * deriveGoods(goodsData, recipes, buildingsData, internals).bread.value; // 46
@@ -91,11 +93,67 @@ function deriveGoods(goodsData, recipes, buildingsData, internals = {}) {
     throw new Error(`Invalid recipes:\n- no value can be derived for ${unpriced.join(', ')} (a recipe loop?)`);
   }
 
+  const usedBy = recipeUses(recipes, buildingsData);
+  const madeBy = goodMakers(recipes, buildingsData);
   const catalog = {};
   for (const [goodName, good] of Object.entries(goodsData)) {
-    catalog[goodName] = { ...structuredClone(good), value: values[goodName], stage: stages[goodName] };
+    catalog[goodName] = { ...structuredClone(good), value: values[goodName], stage: stages[goodName],
+      usedBy: usedBy[goodName] || [], madeBy: madeBy[goodName] || [] };
   }
   return catalog;
+}
+
+/**
+ * Which recipes use each good as an input, for the factory term of ideal stock (M2.3): a world whose Factory runs
+ * one of them wants the good. Static content, so pricing needs no recipe file.
+ * @param {Object} recipes - recipes.json.
+ * @param {Object} buildingsData - buildings.json.
+ * @returns {Object<string, {recipe: string, building: string, category: string, perRun: number,
+ *   manufactorUnits: number}[]>} Uses by input good id.
+ * @example
+ * recipeUses(recipes, buildingsData).wheat;
+ * // [{ recipe: 'flour', building: 'Factory', category: 'food', perRun: 4, manufactorUnits: 5 }]
+ */
+function recipeUses(recipes, buildingsData) {
+  const uses = {};
+  for (const [recipeId, recipe] of Object.entries(recipes)) {
+    const manufactorUnits = Math.max(0, Number(buildingsData[recipe.building]?.manufactorUnits) || 0);
+    for (const [goodName, perRun] of Object.entries(recipe.inputs)) {
+      (uses[goodName] ||= []).push({ recipe: recipeId, building: recipe.building, category: recipe.category,
+        perRun, manufactorUnits });
+    }
+  }
+  return uses;
+}
+
+/**
+ * Which buildings make each good, for a world's own capacity of it (D-112): extraction buildings that list it in
+ * `products` (by their `farming` + `mining` rate), and recipes that output it (per run, on their building's
+ * `manufactorUnits`). Static content, so pricing needs no recipe or building file.
+ * @param {Object} recipes - recipes.json.
+ * @param {Object} buildingsData - buildings.json.
+ * @returns {Object<string, Object[]>} Makers by good id: `{ building, recipe: null, good, rate }` for extraction,
+ *   `{ building, recipe, category, perRun, manufactorUnits }` for a recipe.
+ * @example
+ * goodMakers(recipes, buildingsData).wheat; // [{ building: 'Farm', recipe: null, good: 'wheat', rate: 10 }]
+ */
+function goodMakers(recipes, buildingsData) {
+  const makers = {};
+  for (const [buildingType, buildingData] of Object.entries(buildingsData)) {
+    const rate = (Number(buildingData?.farming) || 0) + (Number(buildingData?.mining) || 0);
+    if (!(rate > 0) || !Array.isArray(buildingData.products)) continue;
+    for (const goodName of buildingData.products) {
+      (makers[goodName] ||= []).push({ building: buildingType, recipe: null, good: goodName, rate });
+    }
+  }
+  for (const [recipeId, recipe] of Object.entries(recipes)) {
+    const manufactorUnits = Math.max(0, Number(buildingsData[recipe.building]?.manufactorUnits) || 0);
+    for (const [goodName, perRun] of Object.entries(recipe.outputs)) {
+      (makers[goodName] ||= []).push({ building: recipe.building, recipe: recipeId, category: recipe.category,
+        perRun, manufactorUnits });
+    }
+  }
+  return makers;
 }
 
 /**
@@ -141,6 +199,8 @@ function goodMass(good, quantity) {
 }
 
 module.exports = {
+  recipeUses,
+  goodMakers,
   deriveGoods,
   goodMass,
   loadGoods

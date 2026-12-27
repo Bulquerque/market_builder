@@ -1,4 +1,15 @@
-const { DEFAULT_DEMAND_TUNING, getDemandTuning, dailyDemand, dailyBasket } = require('./demand');
+const {
+  DEFAULT_DEMAND_TUNING,
+  getDemandTuning,
+  dailyDemand,
+  dailyBasket,
+  factoryDailyUse,
+  ownDailyCapacity,
+  factoryDailyDemand
+} = require('./demand');
+const { pricingContext } = require('../pricing');
+const { createTestGame } = require('../testFixtures');
+const { grantBuilding } = require('../construction');
 const { loadInternals } = require('../internals');
 
 /**
@@ -50,6 +61,47 @@ describe('demand (M1.4; finished goods since M1.7, D-59, D-77)', () => {
       expect(dailyBasket(worldOf(10 ** 10.5), loadInternals())).toEqual({ bread: 13, clothing: 3 });
       // Scale 0.04: 0.08 bread rounds to nothing, and so does 0.02 clothing.
       expect(dailyBasket(worldOf(11000), loadInternals())).toEqual({});
+    });
+  });
+
+  describe('the factory term (M2.3, D-112)', () => {
+    /**
+     * The test home world (Farm World, food 10, one wheat Farm) with Factories added, each set to a recipe.
+     * @param {string[]} recipeIds - Recipes for the new Factories.
+     * @returns {{game: Object, world: Object, goods: Object}} The game, the world and the goods catalog.
+     */
+    function homeWith(recipeIds) {
+      const game = createTestGame();
+      const world = game.findStellarObject(3);
+      for (const recipeId of recipeIds) {
+        grantBuilding(world, 'Factory', game.getBuildingsData(), game.getRecipes());
+        world.buildings.setProduct(world.buildings.list().at(-1).id, recipeId);
+      }
+      return { game, world, goods: game.getMarket().getGoodsData() };
+    }
+
+    test('a bakery uses 300 flour a day at food 10; with no mill all of it is demand', () => {
+      const { game, world, goods } = homeWith(['bread']);
+      expect(factoryDailyUse(world, goods.flour, game.getInternals())).toBe(300);
+      expect(ownDailyCapacity(world, goods.flour, game.getInternals())).toBe(0);
+      expect(factoryDailyDemand(world, goods.flour, game.getInternals())).toBe(300);
+      const idealStock = pricingContext(world, 'flour', goods, game.getInternals()).idealStock;
+      expect(idealStock).toBe(getDemandTuning(game.getInternals()).idealStockDays * 300);
+    });
+
+    test('a bakery beside its own mill adds only what the mill can\'t make', () => {
+      const { game, world, goods } = homeWith(['bread', 'flour']);
+      // The mill makes 120 flour a day; the bakery uses 300.
+      expect(ownDailyCapacity(world, goods.flour, game.getInternals())).toBe(120);
+      expect(factoryDailyDemand(world, goods.flour, game.getInternals())).toBe(180);
+    });
+
+    test('a mill beside the Farm wants the wheat the Farm can\'t grow; nothing else adds demand', () => {
+      const { game, world, goods } = homeWith(['flour']);
+      expect(ownDailyCapacity(world, goods.wheat, game.getInternals())).toBe(60);
+      expect(factoryDailyDemand(world, goods.wheat, game.getInternals())).toBe(60);
+      expect(factoryDailyDemand(world, goods.yeast, game.getInternals())).toBe(0);
+      expect(factoryDailyDemand({}, goods.wheat, game.getInternals())).toBe(0);
     });
   });
 });

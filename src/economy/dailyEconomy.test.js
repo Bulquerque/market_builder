@@ -29,6 +29,7 @@ describe('the economy\'s daily steps (M1.4)', () => {
     expect(report.player).toEqual({
       revenue: home.revenue,
       upkeep: home.upkeep,
+      inputs: 0,
       net: home.revenue - home.upkeep,
       buildings: 1
     });
@@ -47,7 +48,7 @@ describe('the economy\'s daily steps (M1.4)', () => {
     runWorldsStep({ game, day: 1, report });
 
     expect(report.worlds).toEqual([]);
-    expect(report.player).toEqual({ revenue: 0, upkeep: 0, net: 0, buildings: 0 });
+    expect(report.player).toEqual({ revenue: 0, upkeep: 0, inputs: 0, net: 0, buildings: 0 });
   });
 
   test('the growth step pays the worlds that sold today, from the worlds step\'s summaries (M1.6)', () => {

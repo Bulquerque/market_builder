@@ -26,7 +26,7 @@ const MAX_SELL_RATIO = 0.8;
 
 /** Used when `game_internals.json` has no `pricing` block. Keep in step with that file. */
 const { walletFactor } = require('./economy/wallets');
-const { dailyDemand, getDemandTuning } = require('./economy/demand');
+const { dailyDemand, factoryDailyDemand, getDemandTuning } = require('./economy/demand');
 
 const DEFAULT_PRICING_TUNING = Object.freeze({
   idealStockFloor: 5,
@@ -109,8 +109,8 @@ function productionFactorFor(good, productivityModifier) {
 
 /**
  * Everything about a world and good that a price depends on, apart from the stock level.
- * Ideal stock is the largest of the productivity term, `demand.idealStockDays` days of the population's
- * daily demand for the good (basket goods only), and `pricing.idealStockFloor`.
+ * Ideal stock is the largest of the productivity term, `demand.idealStockDays` days of the daily demand for
+ * the good (the population's basket plus what the world's Factories use, M2.3), and `pricing.idealStockFloor`.
  * @param {Object} stellarObject - World with `productivityModifiers` and `population`.
  * @param {string} goodName - Good id.
  * @param {Object} goodsData - Parsed goods.json.
@@ -126,7 +126,8 @@ function pricingContext(stellarObject, goodName, goodsData, internals = {}) {
 
   const productivityModifier = stellarObject?.productivityModifiers?.[good.category] || 0;
   const { idealStockFloor } = getPricingTuning(internals);
-  const demandIdealStock = getDemandTuning(internals).idealStockDays * dailyDemand(stellarObject, goodName, internals);
+  const demandIdealStock = getDemandTuning(internals).idealStockDays *
+    (dailyDemand(stellarObject, goodName, internals) + factoryDailyDemand(stellarObject, good, internals));
 
   return {
     base: good.value,

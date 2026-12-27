@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('api', {
       'make-company-loan-payment',
       'transfer-to-company',
       'set-company-loan-repayment-rate',
+      'set-company-cash-reserve',
       'advance-time',
       'set-building-product',
       'get-company-stock',

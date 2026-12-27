@@ -113,6 +113,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `getStock(worldId, good)`, `getStockAt(worldId)`, `getStockTotal(worldId)` (units, not tons),
     `getStockWorldIds()`, `addStock()`, `removeStock()` (whole units; false and no change when short), `isHeld()`,
     `setHeld()`, `getHeldGoods()`. Capacity is not checked here: use `stockRoom()` (src/economy/companyStock.js)
+  - **Factory cash reserve (M2.3, D-110):** `getFactoryCashReserve(default)` / `setFactoryCashReserve(credits|null)`;
+    null means the `factories.cashReserve` tuning default (`companyCashReserve()` in src/economy/factoryTuning.js)
   - `calculateTotalValue(universe, shipValues, priceStock)` values stock with a pricer
     (`game.getStockPricer()`: each unit at its world's market price, the good's value where there is no market)
   - **Ownership is keyed by company name**, so names must be unique and never `INDEPENDENT_OWNER`
@@ -136,6 +138,11 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     are never supported or offered
   - `grantBuilding()` (free starting buildings, same rules), `getBuildOptions()` (the build menu: per type its
     cost, `count`, `maxPerWorld`, `canBuild`, `refusal`, and `instances`), `setBuildingProduct(world, id, ...)`
+  - **A Factory's product is its recipe id** (M2.3): what a building may be set to comes from `buildingChoices()`
+    (src/economy/factories.js): `products` for extraction, the recipes naming the building for a Factory. Pass
+    `recipes` (`game.getRecipes()`) to `constructBuilding()` (in the pricing argument), `grantBuilding()`,
+    `getBuildOptions()` and `setBuildingProduct()`. A Factory's build options describe each recipe (`recipe`:
+    inputs, outputs, `runsPerDay`, `perDay` from `projectedMargin()`); switching says `construction.recipe_set`
   - The player's actions: `buildBuildingAtCurrentObject(game, type, product)`,
     `setBuildingProductAtCurrentObject(game, buildingId, product)`, `getBuildableBuildingsForCurrentObject(game)`.
     The `Game` methods of the same names delegate here. They require the player docked or landed at a world
@@ -153,12 +160,15 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 - **src/recipes.js** - Recipes (M2.1, D-64, D-91, D-92): `loadRecipes()`, `validateRecipes()` (developer-facing
   problems, empty when valid), `recipeRating(world, recipe)` (`general` = average of the four ratings),
   `runsPerDay(building, rating)` (manufactorUnits × rating ÷ 10 × unitsPerRatePoint), `processingCostPerRun()`,
-  `recipeStage()`, `getRecipeTuning()`. Factories (M2.3) run on these rules
+  `recipeStage()`, `getRecipeTuning()`. Factories (M2.3) run on these rules. `game.getRecipes()` loads them
 
 - **src/goods.js** - The goods catalog (D-90): `loadGoods(dataDirectory, internals)` is goods.json with each made
   good's `value` derived from its recipe (markup × (inputs + one run), split across outputs, rounded up) and a
   `stage`, cached per internals and deep-frozen; `deriveGoods()` is the pure core and throws on invalid recipes;
   `goodMass(good, quantity)` is the one mass rule (tons from `finishedMass`), behind cargo and storage
+  - Each catalog entry also carries `usedBy` (recipes that take it: `recipeUses()`) and `madeBy` (extraction
+    buildings and recipes that make it: `goodMakers()`), so demand can work out a world's factory term without
+    loading recipes (M2.3, D-112)
   - **Every reader of goods data uses the catalog** (`Market.getGoodsData()`, `get-goods-data`); goods.json has
     no value for made goods, so `loadContent('goods')` is only for checking the raw file
 
@@ -172,8 +182,10 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - **Stock cap (M1.7, D-79):** a market buys no more of a good past `stockCapMultiple` × ideal stock.
     `marketRoom(ctx, stock, internals)` is what it will still take; `quote()` refuses a bigger sale with
     `market_full` (`{ room }`). Selling loops must size their trades by it, as `tradeWithMarket()` does
-  - **Every trade path prices through `quote()`**: player trades and construction materials now, and
-    factory inputs and sales of output as they arrive. Don't compute a price any other way
+  - **Every trade path prices through `quote()`**: player trades, construction materials, factory inputs and sales
+    of output. Don't compute a price any other way
+  - Ideal stock's demand term is `idealStockDays` × (the basket's daily demand + `factoryDailyDemand()`, what the
+    world's Factories use beyond what its own buildings can make, D-112)
   - Invariants the round-trip tests rely on: the buy price never rises with stock, the sell ratio is at most
     `MAX_SELL_RATIO` (0.8), `walletFactor` (from `src/economy/wallets.js`) is at most 1, the per-trade limit holds, and unit prices round to
     whole credits in the market's favour (buys up, sells down, never below 1). Totals are exactly quantity ×
@@ -199,12 +211,17 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `giveCredits(holder, amount, game.getMoney())` from `src/testFixtures.js`
   - `companyFinance.js`: construction payment, `transferToCompany`, `takeCompanyLoan` (out of bank
     reserves), `repayCompanyLoan`. `wallets.js`: healthy wallets and the price factor (D-39, D-40)
-  - **The daily economy (M1.4)**, run by `src/time/dailyCycle.js` through `dailyEconomy.js`:
+  - **The daily economy (M1.4)**, run by `src/time/dailyCycle.js` through `dailyEconomy.js` (the day context
+    carries `recipes` since M2.3, and the player's totals `inputs`; net = revenue − upkeep − inputs):
     - `production.js`: products (Farm, Ranch, Mine, Well), daily output (rate × rating ÷ 10 × `unitsPerRatePoint`)
       and upkeep, pure
     - `demand.js`: the daily basket populations consume, finished goods only (bread and clothing, provisional;
-      D-59, D-77), pure; `pricing.js` uses it for ideal stock's demand term. Say "consume", never "eat"
-    - `worldDay.js`: one world's day, in order, each building instance on its own (D-60): production into the
+      D-59, D-77), pure; `pricing.js` uses it for ideal stock's demand term. Say "consume", never "eat". Since
+      M2.3 also `factoryDailyUse()`, `ownDailyCapacity()` and `factoryDailyDemand()` (the factory term, D-112)
+    - `worldDay.js`: one world's day, in order, each building instance on its own (D-60). **Since M2.3:** factories
+      are planned first (`planFactories()`), extraction hands its output to the company's own consumers first
+      (`supplied`, into stock with no money, D-61), then factories run in recipe-stage order (`runFactory()`),
+      then every building's upkeep; the summary's `inputs` is what factories paid (`factory_input`). Then: production into the
       company's stock if the good is held or the world has no market (up to storage; M2.2, D-95, D-97), the rest
       sold into the local market through `quote()` (the wallet pays the owner, `production_sale`; a building
       makes only what goes into stock plus what the wallet buys and the market has room for, D-55, D-79; `full` in
@@ -212,12 +229,22 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       (`upkeep`, `upkeep_goods`, `upkeep_import`, allowed to overdraw the company; upkeep goods come from own
       stock first, with no money, then the market, and scale with the share of output made), the sale of stock
       not held and stock over capacity (`production_sale`, reported as `stockSold` and included in `revenue`
-      but not in `productionSales`, D-99),
+      but not in `productionSales`, D-99; goods the company's factories there use are kept, D-108),
       consumption (no money), drift from the galaxy at the market's own price through
       `quote()`, the galaxy acting as an outside trader (`drift`, D-56). **Drift only brings in what a market
       is short of; it never takes a surplus away** (D-78): raw goods leave a world only through trade, a
-      factory or retail. `tradeWithMarket()` is the one chunked trading loop both use. Whole units only; fractions carry on each instance. Nothing runs on
-      a world no company owns
+      factory or retail. `tradeWithMarket()` (`marketTrade.js`) is the one chunked trading loop all of them use.
+      Whole units only; fractions carry on each instance. Nothing runs on a world no company owns
+    - `marketTrade.js` (M2.3): `tradeWithMarket(world, good, units, side, counterparty, reason, ctx, { budget })`
+      and `splitWhole()`, moved out of worldDay.js so factories can use them
+    - `factories.js` (M2.3, D-61, D-104 to D-112): `buildingChoices()`, `buildingRecipes()`, `instanceRecipe()`,
+      `factoryRunsPerDay()`, `factoryInputGoods()`, `marketTakes()` (what a market buys, estimated low),
+      `planFactories()` (from the last stage back: runs = min(capacity, takers: downstream own need, storage if
+      held, `marketTakes()`); its `need` is what extraction supplies first), `affordableRuns()`, `runFactory()`
+      (inputs from own stock, then bought within cash above the reserve; outputs to planned own consumers, storage
+      if held, the market, and any leftover into stock), `projectedMargin()` (the recipe picker's figure)
+    - `factoryTuning.js`: `getFactoryTuning()` and `companyCashReserve(company, internals)` (D-110), with no
+      dependencies so the company window's IPC can use them
     - `moneyGrowth.js` (M1.6, D-54, D-74, D-76): the only new money during play. The galaxy is endowed the
       day's total and pays each world whose buildings sold production today `salesShare` × those sales, at
       most `worldDailyCapShare` × its healthy wallet a day (`money_growth` for both); credits over the cap are
@@ -252,7 +279,9 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 
 - **src/ipc/companyHandlers.js** - `registerCompanyHandlers(deps)`: `transfer-to-company`, `take-company-loan`,
   `make-company-loan-payment` (`payOff: true` pays what remains, read in the main process),
-  `set-company-loan-repayment-rate`, with localized `company_management.results.*` messages. The other company
+  `set-company-loan-repayment-rate`, `set-company-cash-reserve` (M2.3, D-110: `{ companyName, amount }`, a whole
+  number 0 or more), with localized `company_management.results.*` messages. `get-company-management-state`
+  (windowManager.js) adds `factoryCashReserve`, the default until set. The other company
   handlers move here in M1.10 (#50)
 
 - **src/persistence.js** - Save and load
@@ -283,6 +312,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - `loadContent(fileName, dataDirectory)` returns parsed, deep-frozen JSON, cached by path
   - **Use this instead of `fs.readFileSync` for content files.** They never change while the
     game runs. Treat what it returns as read-only and copy before modifying
+  - Its logger is created on first use: pricing reaches it through recipes, so nothing here may log at load
   - Deliberately not used for save files (always read fresh), `universe.js` name lookups
     (re-read on purpose so tests can vary the name pools), or `windowManager.js` (its tests mock `fs`)
 
@@ -329,10 +359,12 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     an extra world before day 1, paid by the company
   - `checks.js`: after every day, money conserved, whole balances (only companies below zero), finite
     non-negative stock, company stock whole, non-negative and within storage (M2.2), and each company's cash
-    change equal to its worlds' revenue less upkeep. Checks
+    change equal to its worlds' revenue less upkeep and factory inputs (M2.3). Checks
     return failures rather than throwing, so a run reports them all
   - `metrics.js`: payback per building instance and copy number, days its market was full, income per owned world, prices of the basket
-    goods and scenario products, money by kind of holder, the money supply. `report.js` prints it as text
+    goods and scenario products, money by kind of holder, the money supply. `report.js` prints it as text. Nets
+    subtract factory `inputs` (M2.3); own supply moves no money, so in a chain read the world's net.
+    `--build Factory:recipe` builds a Factory set to a recipe
   - `random.js`: a seeded `Math.random` swapped in for the length of a run (`withRandom()`), because the game
     draws from `Math.random` directly. Only the harness does this; the game's own seeded RNG comes in M4.1
   - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (orders, loans, factories)

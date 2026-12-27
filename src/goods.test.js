@@ -1,4 +1,4 @@
-const { deriveGoods, loadGoods } = require('./goods');
+const { deriveGoods, loadGoods, recipeUses, goodMakers } = require('./goods');
 const { loadContent, clearContentCache } = require('./contentCache');
 const { loadInternals } = require('./internals');
 const { createTestRecipeContent } = require('./testFixtures');
@@ -98,6 +98,24 @@ describe('goods catalog (M2.1, D-64, D-90)', () => {
       const first = loadGoods(DATA_DIRECTORY);
       clearContentCache();
       expect(loadGoods(DATA_DIRECTORY)).not.toBe(first);
+    });
+  });
+
+  describe('what uses and makes each good (M2.3, D-112)', () => {
+    test('usedBy lists the recipes that take a good, madeBy the buildings and recipes that make it', () => {
+      const { goodsData, buildingsData, recipes } = createTestRecipeContent();
+      const catalog = deriveGoods(goodsData, recipes, buildingsData, loadInternals());
+
+      expect(catalog.wheat.usedBy).toEqual([
+        { recipe: 'flour', building: 'Factory', category: 'food', perRun: 4, manufactorUnits: 5 }
+      ]);
+      expect(catalog.wheat.madeBy).toEqual([{ building: 'Farm', recipe: null, good: 'wheat', rate: 10 }]);
+      expect(catalog.flour.madeBy).toEqual([
+        { building: 'Factory', recipe: 'flour', category: 'food', perRun: 4, manufactorUnits: 5 }
+      ]);
+      expect(catalog.bread.usedBy).toEqual([]);
+      expect(recipeUses(recipes, buildingsData).yeast).toHaveLength(1);
+      expect(goodMakers(recipes, buildingsData).bread[0].recipe).toBe('bread');
     });
   });
 });

@@ -142,6 +142,31 @@ describe('company money handlers', () => {
       .toEqual(expect.objectContaining({ success: false, reason: 'unknown_loan', message: 'That loan was not found.' }));
   });
 
+  test('set-company-cash-reserve stores what factories keep back, moves no money, and says so (D-110)', () => {
+    const { game, company, handlers } = setup();
+    const cash = company.getBalance();
+
+    const result = handlers['set-company-cash-reserve']({}, { companyName: company.name, amount: '2500' });
+
+    expect(result).toEqual(expect.objectContaining({
+      success: true,
+      message: `${company.name}'s factories will keep 2500 cr back when buying inputs.`
+    }));
+    expect(company.getFactoryCashReserve(1000)).toBe(2500);
+    expect(company.getBalance()).toBe(cash);
+    expect(handlers['set-company-cash-reserve']({}, { companyName: company.name, amount: '0' }).success).toBe(true);
+    expect(company.getFactoryCashReserve(1000)).toBe(0);
+    expect(game.auditMoney().balanced).toBe(true);
+  });
+
+  test.each([['abc'], ['-5'], ['2.5'], ['']])('set-company-cash-reserve refuses %p', (amount) => {
+    const { company, handlers } = setup();
+    const result = handlers['set-company-cash-reserve']({}, { companyName: company.name, amount });
+    expect(result).toEqual(expect.objectContaining({ success: false, reason: 'invalid_reserve',
+      message: 'Enter a whole number of credits, 0 or more.' }));
+    expect(company.getFactoryCashReserve(1000)).toBe(1000);
+  });
+
   test('every handler refuses an unknown company or no game', () => {
     const { handlers } = setup();
     expect(handlers['transfer-to-company']({}, { companyName: 'Nobody', amount: '1' })).toEqual({ success: false });

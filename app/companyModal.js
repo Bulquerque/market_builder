@@ -319,6 +319,12 @@
           companyOverviewCashReserves.textContent = companyState.totalCashReserves.toLocaleString();
         }
 
+        // Factories stop buying inputs below this (M2.3, D-110); the main process fills in the default.
+        const factoryReserveInput = document.getElementById('company-factory-reserve-input');
+        if (factoryReserveInput && Number.isFinite(companyState.factoryCashReserve)) {
+          factoryReserveInput.value = String(companyState.factoryCashReserve);
+        }
+
         const companySharesIssued = document.getElementById('company-shares-issued');
         if (companySharesIssued) {
           companySharesIssued.textContent = companyState.sharesIssued.toLocaleString();
@@ -491,6 +497,14 @@
         });
       }
 
+      const factoryReserveBtn = document.getElementById('set-company-factory-reserve-btn');
+      if (factoryReserveBtn) {
+        factoryReserveBtn.addEventListener('click', async () => {
+          const reserveInput = document.getElementById('company-factory-reserve-input');
+          await runMoneyAction('set-company-cash-reserve', { amount: reserveInput ? reserveInput.value : '' });
+        });
+      }
+
       const takeCompanyLoanBtn = document.getElementById('take-company-loan-btn');
       if (takeCompanyLoanBtn) {
         takeCompanyLoanBtn.addEventListener('click', async () => {
@@ -625,15 +639,66 @@
   }
 
   /**
+   * Whether a build option's choices are a Factory's recipes (M2.3): each carries a `recipe` description.
+   * @param {Object} building - Build option from the main process.
+   * @returns {boolean} True for a Factory.
+   * @example
+   * isRecipePicker(building); // true for a Factory
+   */
+  function isRecipePicker(building) {
+    return Array.isArray(building?.products) && Boolean(building.products[0]?.recipe);
+  }
+
+  /**
+   * Show what the recipe chosen in a picker uses and makes, its runs a day here and its projected margin
+   * (M2.3), in a details element, and keep it in step when the choice changes.
+   * @param {HTMLSelectElement} select - Recipe picker.
+   * @param {Object[]} products - The option's `products`, each with `recipe`.
+   * @param {HTMLElement} detailsEl - Where the text goes.
+   * @param {Function} resolveMessageText - Message resolver.
+   * @returns {Promise<void>}
+   * @example
+   * await showRecipeDetails(select, building.products, item.querySelector('.building-recipe-details'), resolveMessageText);
+   */
+  async function showRecipeDetails(select, products, detailsEl, resolveMessageText) {
+    if (!select || !detailsEl) return;
+    const listGoods = async (goods) => {
+      const parts = [];
+      for (const { label, quantity } of goods || []) {
+        parts.push(await resolveMessageText('construction.menu.cost_good', { quantity, goodName: label }));
+      }
+      return parts.join(', ');
+    };
+    const render = async () => {
+      const recipe = products.find(({ goodName }) => goodName === select.value)?.recipe;
+      if (!recipe) {
+        detailsEl.classList.add('hidden');
+        return;
+      }
+      detailsEl.textContent = await resolveMessageText('construction.menu.recipe_details', {
+        inputs: await listGoods(recipe.inputs),
+        outputs: await listGoods(recipe.outputs),
+        runs: recipe.runsPerDay,
+        perDay: recipe.perDay.toLocaleString()
+      });
+      detailsEl.classList.remove('hidden');
+    };
+    select.addEventListener('change', () => render());
+    await render();
+  }
+
+  /**
    * Fill a build menu item's picker for what a new building would make (D-50). Shown only for a production
-   * building that can still be built here; it can't be changed when there is only one product.
+   * building that can still be built here; it can't be changed when there is only one product. A Factory's
+   * picker is labelled Recipe and shows the chosen recipe's details (M2.3).
    * @param {HTMLElement} item - The building item from `templates/building-item.html`.
    * @param {Object} building - Build option from the main process (`products`, `canBuild`, ...).
-   * @returns {HTMLSelectElement|null} The picker, or null when it isn't shown.
+   * @param {Function} [resolveMessageText] - Message resolver, for a Factory's recipe details.
+   * @returns {Promise<HTMLSelectElement|null>} The picker, or null when it isn't shown.
    * @example
-   * const productSelect = fillProductPicker(item, building);
+   * const productSelect = await fillProductPicker(item, building, resolveMessageText);
    */
-  function fillProductPicker(item, building) {
+  async function fillProductPicker(item, building, resolveMessageText) {
     const products = Array.isArray(building.products) ? building.products : [];
     const productRow = item.querySelector('.building-product');
     const productSelect = item.querySelector('.building-product-select');
@@ -643,12 +708,21 @@
     fillProductOptions(productSelect, products, null);
     productSelect.disabled = products.length < 2;
     productRow.classList.remove('hidden');
+    if (isRecipePicker(building)) {
+      const label = productRow.querySelector('[data-message]');
+      if (label) label.dataset.message = 'construction.menu.new_recipe_label';
+      if (resolveMessageText) {
+        await showRecipeDetails(productSelect, products, item.querySelector('.building-recipe-details'),
+          resolveMessageText);
+      }
+    }
     return productSelect;
   }
 
   /**
    * Build one row for a building of this type at the world (D-72): its name and number, then either the time
-   * left to build it or what it makes, with a Switch button when it could make something else.
+   * left to build it or what it makes, with a Switch button when it could make something else. A Factory's row
+   * shows its recipe and that recipe's details, or says it has none yet (built before M2.3).
    * @param {string} template - `templates/building-instance.html`.
    * @param {Object} building - Build option from the main process.
    * @param {Object} instance - One of `building.instances` (`id`, `number`, `product`, `built`, `ticksRemaining`).
@@ -680,6 +754,16 @@
       fillProductOptions(select, products, instance.product);
       select.disabled = !instance.built || products.length < 2;
       productRow.classList.remove('hidden');
+      if (isRecipePicker(building)) {
+        const productLabel = productRow.querySelector('[data-message]');
+        if (productLabel) productLabel.dataset.message = 'construction.menu.recipe_label';
+        if (instance.built && !instance.product) {
+          const status = row.querySelector('.building-instance-status');
+          status.textContent = await resolveMessageText('construction.menu.no_recipe');
+          status.classList.remove('hidden');
+        }
+        await showRecipeDetails(select, products, row.querySelector('.building-instance-recipe'), resolveMessageText);
+      }
       if (instance.built && products.length > 1) {
         const switchButton = row.querySelector('.building-instance-switch');
         switchButton.classList.remove('hidden');
@@ -788,7 +872,7 @@
           instancesEl.appendChild(await createInstanceRow(instanceTemplate, building, instance, resolveMessageText));
         }
 
-        const productSelect = fillProductPicker(item, building);
+        const productSelect = await fillProductPicker(item, building, resolveMessageText);
         const buildButton = item.querySelector('.building-build-btn');
         if (building.canBuild) {
           buildButton.classList.remove('hidden');
@@ -821,6 +905,7 @@
     formatBuildingBenefits,
     getBuildingImageSrc,
     fillProductPicker,
+    showRecipeDetails,
     createInstanceRow,
     switchBuildingProduct
   };
