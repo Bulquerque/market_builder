@@ -138,10 +138,36 @@ function formatReport(result) {
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * The chain matrix as text (M2.7).
+ * @param {Object} result - From `runChains()`.
+ * @returns {string} Report text, ending in a newline.
+ * @example
+ * process.stdout.write(formatChains(runChains({ days: 180 }, ['bread'])));
+ */
+function formatChains(result) {
+  const { days, seed } = result.options;
+  const overrides = Object.entries(result.options.overrides).map(([key, value]) => `${key}=${JSON.stringify(value)}`);
+  const lines = [
+    `Chain matrix: days ${days} | seed ${seed} | overrides ${overrides.join(', ')}`,
+    result.ok ? 'Checks: all passed in every run' : 'Checks: FAILED in the runs marked below; run one alone to see why',
+    '',
+    ...table(
+      ['chain', 'kind', 'world', 'cost', 'gain/day', 'late/day', 'payback', 'world wallets', 'checks'],
+      result.rows.map((row) => [row.name, row.kind, row.world || 'home', row.cost, row.dailyGain, row.lateDailyGain,
+        row.paybackDays === null ? 'never' : `${row.paybackDays}d`,
+        `${row.worldsChange > 0 ? '+' : ''}${(row.worldsChange * 100).toFixed(1)}%`, row.ok ? 'ok' : 'FAILED'])
+    ).map((line) => `  ${line}`),
+    '  gain: the company\'s daily net less the same game with nothing built; late: over the last 30 days'
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
 module.exports = {
   formatNumber,
   formatRange,
   table,
   describeOptions,
-  formatReport
+  formatReport,
+  formatChains
 };

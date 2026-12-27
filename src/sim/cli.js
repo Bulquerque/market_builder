@@ -6,7 +6,8 @@
 const { parseArgs } = require('node:util');
 // Called through the module object so tests can stand in for a run with jest.spyOn.
 const harness = require('./harness');
-const { formatReport } = require('./report');
+const chains = require('./chains');
+const { formatReport, formatChains } = require('./report');
 
 const USAGE = `Usage: npm run simulate -- [options]
 
@@ -21,6 +22,9 @@ const USAGE = `Usage: npm run simulate -- [options]
   --hold good[@Class]  the company holds this good's output (stores it, up to storage) on the home world or
                        the --world of that class (M2.2); repeat for more
   --set block.key=V    override a game_internals.json value (V read as JSON, else text); repeat for more
+  --chains             run the chain matrix instead of one scenario (M2.7): each chain's cost, gain and payback
+                       against building nothing; can't be combined with --world, --build or --hold
+  --chain name         run only this chain of the matrix; repeat for more (implies --chains)
   --json               print the result as JSON instead of the report
   --help               show this
 `;
@@ -118,8 +122,9 @@ function parseHold(text) {
 /**
  * Turn command-line arguments into harness options.
  * @param {string[]} argv - Arguments after the script name.
- * @returns {{help: boolean, json: boolean, options: Object}} What to do.
- * @throws {Error} For unknown or malformed options.
+ * @returns {{help: boolean, json: boolean, chains: string[]|null, options: Object}} What to do; `chains` is null
+ *   for a single scenario, else the chains to run (empty for the whole matrix).
+ * @throws {Error} For unknown or malformed options, or --chains with options only a single scenario takes.
  * @example
  * parseCommandLine(['--days', '90', '--build', 'Farm:cotton']);
  */
@@ -134,6 +139,8 @@ function parseCommandLine(argv) {
       build: { type: 'string', multiple: true },
       hold: { type: 'string', multiple: true },
       set: { type: 'string', multiple: true },
+      chains: { type: 'boolean' },
+      chain: { type: 'string', multiple: true },
       json: { type: 'boolean' },
       help: { type: 'boolean' }
     },
@@ -150,7 +157,11 @@ function parseCommandLine(argv) {
   options.builds = (values.build || []).map(parseBuild);
   options.holds = (values.hold || []).map(parseHold);
   options.overrides = Object.fromEntries((values.set || []).map(parseOverride));
-  return { help: Boolean(values.help), json: Boolean(values.json), options };
+  const matrix = values.chains || values.chain ? (values.chain || []) : null;
+  if (matrix && (values.world || values.build || values.hold)) {
+    throw new Error('--chains sets its own worlds and buildings; leave out --world, --build and --hold');
+  }
+  return { help: Boolean(values.help), json: Boolean(values.json), chains: matrix, options };
 }
 
 /**
@@ -176,12 +187,15 @@ function main(argv, io) {
   }
   let result;
   try {
-    result = harness.runSimulation(command.options);
+    result = command.chains
+      ? chains.runChains(command.options, command.chains)
+      : harness.runSimulation(command.options);
   } catch (error) {
     io.err(`${error.message}\n`);
     return 2;
   }
-  io.out(command.json ? `${JSON.stringify(result, null, 2)}\n` : formatReport(result));
+  const format = command.chains ? formatChains : formatReport;
+  io.out(command.json ? `${JSON.stringify(result, null, 2)}\n` : format(result));
   return result.ok ? 0 : 1;
 }
 

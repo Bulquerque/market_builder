@@ -22,8 +22,8 @@ const TIERS = Object.freeze(['basic', 'comfort', 'premium']);
 /** Used when `game_internals.json` has no `demand` block, key by key. Keep in step with that file. */
 const DEFAULT_DEMAND_TUNING = Object.freeze({
   tiers: Object.freeze({
-    basic: Object.freeze({ bread: 9, clothing: 0.5, glassware: 1 }),
-    comfort: Object.freeze({ preparedMeals: 1.5, furniture: 1.5, jackets: 0.7 }),
+    basic: Object.freeze({ bread: 10, clothing: 1.5, glassware: 3.5 }),
+    comfort: Object.freeze({ preparedMeals: 8.5, furniture: 2.5, jackets: 2.5 }),
     premium: Object.freeze({ electronics: 0.5, consumerGoods: 0.5, jewelry: 0.7 })
   }),
   walletPhase: Object.freeze({
@@ -64,7 +64,7 @@ function positiveEntries(source, allowZero = false) {
  * @returns {{tiers: Object, walletPhase: Object, classWeights: Object, idealStockDays: number,
  *   basket: Object<string, number>, tierOf: Object<string, string>}} Demand tuning.
  * @example
- * const { basket, tierOf } = getDemandTuning(game.getInternals()); // basket.bread: 9, tierOf.bread: 'basic'
+ * const { basket, tierOf } = getDemandTuning(game.getInternals()); // basket.bread: 10, tierOf.bread: 'basic'
  */
 function getDemandTuning(internals = {}) {
   const block = internals?.demand || {};

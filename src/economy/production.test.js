@@ -77,8 +77,8 @@ describe('production (M1.4, D-50)', () => {
     expect(dailyUpkeepCredits(buildingsData.Mine, internals)).toBe(55);
     expect(dailyUpkeepCredits({}, internals)).toBe(0);
     expect(dailyUpkeepGoods(buildingsData.Farm)).toEqual({ chemicals: 0.5 });
-    // Mines use chemicals since M1.7: bread is a finished good people consume (D-59).
-    expect(dailyUpkeepGoods(buildingsData.Mine)).toEqual({ chemicals: 2 });
+    // Mines use chemicals since M1.7: bread is a finished good people consume (D-59). Cut in M2.7 (D-129).
+    expect(dailyUpkeepGoods(buildingsData.Mine)).toEqual({ chemicals: 0.2 });
     expect(dailyUpkeepGoods({ operationCosts: { goods: { chemicals: 0, bread: -2 } } })).toEqual({});
   });
 });

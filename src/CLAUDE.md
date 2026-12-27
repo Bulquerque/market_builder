@@ -281,7 +281,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       money. It reads the worlds step's `report.worlds`, so it runs right
       after it
     - `recirculation.js`: `rate` × the galaxy's gap to its target moved to or from wallets, split by healthy
-      wallet (`recirculation`). It creates no money. `rate` is 0.3 since M2.4: the bigger basket's drift parks
+      wallet (`recirculation`). It creates no money. `rate` is 0.6 since M2.7: the basket's drift parks
       about (drift ÷ rate) in the galaxy
     - Tuning: the `production`, `demand`, `retail`, `drift`, `recirculation` and `moneyGrowth` blocks of
       `data/game_internals.json`
@@ -397,6 +397,12 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     goods and scenario products, money by kind of holder, the money supply. `report.js` prints it as text. Nets
     subtract factory `inputs` (M2.3); own supply moves no money, so in a chain read the world's net.
     `--build Factory:recipe` builds a Factory set to a recipe
+  - `chains.js` (M2.7): `CHAINS`, the chain matrix, and `runChains(options, names)`: each chain's cost, daily gain
+    over the same game with nothing built, payback and world wallet change. `--chains` prints it, `--chain name`
+    picks parts (run parts side by side; the whole matrix takes most of a minute). It reads the company's whole
+    net, so own supply doesn't mislead it. Run it after changing anything that moves prices, demand, costs or
+    money; `chains.test.js` pins the M2 exit check (targets D-127, D-130). Keep full-galaxy runs in tests few:
+    they are about four times slower under Jest
   - `random.js`: a seeded `Math.random` swapped in for the length of a run (`withRandom()`), because the game
     draws from `Math.random` directly. Only the harness does this; the game's own seeded RNG comes in M4.1
   - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (orders, loans, factories)

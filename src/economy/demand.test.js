@@ -40,7 +40,7 @@ describe('demand (M1.4; tiers since M2.4, D-59, D-77, D-116)', () => {
 
     test('flattens the tiers into basket and tierOf', () => {
       const { basket, tierOf } = getDemandTuning(loadInternals());
-      expect(basket.bread).toBe(9);
+      expect(basket.bread).toBe(10);
       expect(tierOf).toEqual(expect.objectContaining({ bread: 'basic', furniture: 'comfort', jewelry: 'premium' }));
       expect(Object.keys(basket)).toHaveLength(9);
     });
@@ -90,9 +90,9 @@ describe('demand (M1.4; tiers since M2.4, D-59, D-77, D-116)', () => {
     test('is the amount per point times the log-scale demand of the population times the tier factor', () => {
       // 10^10.5 people: scale 6.5. A world with no wallet stand-in counts as healthy.
       const world = worldOf(10 ** 10.5, { className: 'Farm World' });
-      expect(dailyDemand(world, 'bread', loadInternals())).toBeCloseTo(58.5);
-      expect(dailyDemand(world, 'clothing', loadInternals())).toBeCloseTo(3.25);
-      expect(dailyDemand(world, 'furniture', loadInternals())).toBeCloseTo(1.5 * 6.5 * 0.4);
+      expect(dailyDemand(world, 'bread', loadInternals())).toBeCloseTo(65);
+      expect(dailyDemand(world, 'clothing', loadInternals())).toBeCloseTo(9.75);
+      expect(dailyDemand(world, 'furniture', loadInternals())).toBeCloseTo(2.5 * 6.5 * 0.4);
       expect(dailyDemand(world, 'jewelry', loadInternals())).toBe(0);
     });
 
@@ -113,9 +113,9 @@ describe('demand (M1.4; tiers since M2.4, D-59, D-77, D-116)', () => {
   describe('dailyBasket', () => {
     test('rounds to whole units and leaves out goods wanted not at all', () => {
       expect(dailyBasket(worldOf(10 ** 10.5, { className: 'Farm World' }), loadInternals())).toEqual({
-        bread: 59, clothing: 3, glassware: 7, preparedMeals: 4, furniture: 4, jackets: 2
+        bread: 65, clothing: 10, glassware: 23, preparedMeals: 22, furniture: 7, jackets: 7
       });
-      // Scale 0.04: 0.36 bread rounds to nothing, and so does everything else.
+      // Scale 0.04: 0.41 bread rounds to nothing, and so does everything else.
       expect(dailyBasket(worldOf(11000), loadInternals())).toEqual({});
     });
 
@@ -123,7 +123,7 @@ describe('demand (M1.4; tiers since M2.4, D-59, D-77, D-116)', () => {
       const tiers = basketByTier(worldOf(10 ** 10.5, { className: 'Farm World' }), loadInternals());
       expect(tiers.map(entry => entry.tier)).toEqual(TIERS);
       expect(tiers[1].factor).toBeCloseTo(0.4);
-      expect(tiers[0].goods[0]).toEqual({ goodName: 'bread', perPoint: 9, demand: expect.closeTo(58.5) });
+      expect(tiers[0].goods[0]).toEqual({ goodName: 'bread', perPoint: 10, demand: expect.closeTo(65) });
       expect(tiers[2].goods.every(good => good.demand === 0)).toBe(true);
     });
   });
