@@ -41,8 +41,12 @@ To support new languages/variants, copy entire `data/default/en-us/` directory a
     construction (D-71). Without it the type is limited to 1.
   - `storage` is how many metric tons of goods (weighed by `finishedMass`, as in a ship's hold; D-101) the
     building lets its company keep at the
-    world (M2.2, D-97): Farm, Ranch, Mine and Well 300, Factory 50, Warehouse 2000. A company's capacity at a world
-    is the sum over its finished buildings there (`storageCapacity()` in src/economy/companyStock.js).
+    world (M2.2, D-97): Farm, Ranch, Mine and Well 300, Factory and Retail Center 50, Warehouse 2000. A company's
+    capacity at a world is the sum over its finished buildings there (`storageCapacity()` in src/economy/companyStock.js).
+  - `retail` (optional, percent 0-100) makes a building a Retail Center (M2.4, D-115): it sells up to that share
+    of each basket good its world's people want each day. Only the Retail Center has one (40).
+  - A Factory's `manufactorUnits` (1) and `energy` (20) were cut together from 5 and 100 in M2.4 (D-113), so a run's
+    cost and every made good's value stayed put. Change them together.
 - **stellarObjects.json:** classes carry no `buildingLimit`. A world's building limit comes from its
   `populationLimit` and the `buildings` block of game_internals.json (D-65, `src/buildings.js`).
 - Every `image` path in ships.json and buildings.json exists.
@@ -56,10 +60,10 @@ here.** Older language-independent keys (`starting_credits`, `food_per_person`,
 `population_growth_divisor`, the non-text parts of `starting_system`) still live in
 `game_settings.json` until a PR moves them along with their readers; the TODO is in `src/internals.js`.
 
-The `buildings` block sets each world's building limit (M1.5). The `production`, `demand`, `drift` and `recirculation` blocks drive the daily economy (M1.4), and
+The `buildings` block sets each world's building limit (M1.5). The `production`, `demand`, `drift` and `recirculation` blocks drive the daily economy (M1.4; `demand` holds tiers, wallet phases and class weights since M2.4, D-116), `retail` sets a Retail Center's price markup (M2.4), and
 `moneyGrowth` sets how new money follows production sales (M1.6, D-54); `recipes` sets the markup and
 reference rating made goods' values are derived with (M2.1, D-64); `factories` holds the default cash a company's
-factories keep back when buying inputs (M2.3, D-110); `demand.basket`
+factories keep back when buying inputs (M2.3, D-110); each tier in `demand.tiers`
 is keyed by good ids from goods.json, like the other content ids below, and holds finished goods only (populations
 consume them; planets feed themselves, so raw goods never belong in it). `pricing.stockCapMultiple` is where a
 market stops buying (M1.7).

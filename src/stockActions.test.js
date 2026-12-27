@@ -6,7 +6,8 @@ const {
   sellCompanyCargo
 } = require('./stockActions');
 const { REASONS } = require('./economy/money');
-const { createTestGame, landPlayerAt } = require('./testFixtures');
+const { createTestGame, landPlayerAt, createDayContext } = require('./testFixtures');
+const { runWorldDay } = require('./economy/worldDay');
 const { grantBuilding } = require('./construction');
 
 /** The test universe's Farm World, owned by the player's company with one Farm (id 1, storage 300). */
@@ -103,6 +104,28 @@ describe('company stock actions (M2.2)', () => {
         product: null, productLabel: 'no recipe yet', makes: [], uses: []
       }));
       expect(state.goods.map(good => good.goodName)).toEqual(['wheat']);
+    });
+
+    test('the retail tab lists the basket by tier, and the last day\'s retail once a day has run (M2.4, D-119)', () => {
+      const { game, world, company } = atHome();
+      expect(grantBuilding(world, 'Retail Center', game.getBuildingsData(), game.getRecipes())).toBe(true);
+      const before = getCompanyStockState(game).retail;
+      expect(before).toEqual(expect.objectContaining({ centerCount: 1, sharePercent: 40, hasLastDay: false, centers: [] }));
+      expect(before.goods.map(good => good.tier)).toEqual(expect.arrayContaining(['basic', 'comfort', 'premium']));
+      expect(before.goods.find(good => good.goodName === 'bread')).toEqual(expect.objectContaining({
+        label: 'Bread', tier: 'basic', centers: 0, builtIn: 0
+      }));
+
+      company.addStock(world.id, 'bread', 200);
+      runWorldDay(world, createDayContext(game, world));
+
+      const after = getCompanyStockState(game).retail;
+      const bread = after.goods.find(good => good.goodName === 'bread');
+      expect(after.hasLastDay).toBe(true);
+      expect(bread.centers).toBeGreaterThan(0);
+      expect(bread.centers + bread.builtIn + bread.short).toBe(bread.wanted);
+      expect(after.centers).toEqual([expect.objectContaining({ id: world.buildings.list().at(-1).id,
+        label: 'Retail Center', units: expect.any(Number), revenue: expect.any(Number) })]);
     });
 
     test('flags a building whose market is full (D-79)', () => {

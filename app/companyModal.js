@@ -16,6 +16,7 @@
     ['bankSavings', 'savings_rate'],
     ['bankLoans', 'loan_capacity'],
     ['manufactorUnits', 'factory_units'],
+    ['retail', 'retail'],
     ['farming', 'farming'],
     ['mining', 'mining'],
     ['recycling', 'recycling'],
@@ -56,6 +57,8 @@
 
       /**
        * Switch the active company tab.
+       * TODO(M2.4): move to window.gameHelpers.selectTab() (data-tab / data-tab-panel markup), as the Owner
+       * Stockpile's tabs do; kept here to leave this modal's markup and keyboard handling untouched.
        * @param {string} tabName - Tab name key.
        */
       function setActiveTab(tabName) {

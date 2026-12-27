@@ -22,8 +22,9 @@
 
   /**
    * Open the company stock modal (M2.2, D-98) at the world the player is docked at or landed on: storage, hold
-   * settings, loading and unloading, and which buildings stopped because their market is full. Every action is
-   * checked in the main process; this only shows its state and sends requests.
+   * settings, loading and unloading, and which buildings stopped because their market is full; and a Retail tab
+   * (M2.4, D-119) with the world's basket and how the last day's was sold. Every action is checked in the main
+   * process; this only shows its state and sends requests.
    * @param {Object} stellarObject - The world, from the location state.
    * @returns {Promise<void>}
    * @example
@@ -40,10 +41,19 @@
       }
 
       let rowTemplate = '';
+      let retailTemplate = '';
       try {
         rowTemplate = await window.gameHelpers.loadTemplate('./templates/stock-item.html');
+        retailTemplate = await window.gameHelpers.loadTemplate('./templates/retail-item.html');
       } catch (error) {
         window.logger.error('Error loading stock row template:', error);
+      }
+
+      const modalRoot = document.querySelector('.stock-modal');
+      if (modalRoot) {
+        modalRoot.querySelectorAll('[role="tab"][data-tab]').forEach((button) => {
+          button.addEventListener('click', () => window.gameHelpers.selectTab(modalRoot, button.dataset.tab));
+        });
       }
 
       /**
@@ -142,6 +152,46 @@
       }
 
       /**
+       * Fill the Retail tab (M2.4, D-119): one row per basket good with today's demand and the last day's sales,
+       * and one line per Retail Center.
+       * @param {Object} retail - `state.retail` from the main process.
+       * @returns {Promise<void>}
+       */
+      async function renderRetail(retail) {
+        if (!retail) return;
+        document.getElementById('retail-help').textContent = await resolveMessageText('company_stock.retail.help', {
+          share: retail.sharePercent
+        });
+        const goodsDiv = document.getElementById('retail-goods');
+        goodsDiv.innerHTML = '';
+        for (const good of retail.goods || []) {
+          if (!retailTemplate) break;
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = retailTemplate;
+          const row = wrapper.firstElementChild;
+          row.dataset.good = good.goodName;
+          row.querySelector('.retail-tier').textContent = await resolveMessageText(`company_stock.retail.tiers.${good.tier}`);
+          row.querySelector('.retail-good').textContent = good.label;
+          row.querySelector('.retail-today').textContent = String(good.today);
+          row.querySelector('.retail-centers').textContent = retail.hasLastDay ? String(good.centers) : '';
+          row.querySelector('.retail-builtin').textContent = retail.hasLastDay ? String(good.builtIn) : '';
+          row.querySelector('.retail-short').textContent = retail.hasLastDay ? String(good.short) : '';
+          goodsDiv.appendChild(row);
+        }
+        document.getElementById('retail-no-day').classList.toggle('hidden', retail.hasLastDay);
+        document.getElementById('retail-day-note').classList.toggle('hidden', !retail.hasLastDay);
+
+        const centersList = document.getElementById('retail-centers');
+        centersList.innerHTML = '';
+        for (const center of retail.centers || []) {
+          const item = document.createElement('li');
+          item.textContent = await resolveMessageText('company_stock.retail.center_line', center);
+          centersList.appendChild(item);
+        }
+        document.getElementById('retail-no-centers').classList.toggle('hidden', retail.centerCount > 0);
+      }
+
+      /**
        * Fill the modal from the main process's state.
        * @returns {Promise<void>}
        */
@@ -181,6 +231,7 @@
           item.classList.toggle('market-full', building.marketFull);
           buildingsList.appendChild(item);
         }
+        await renderRetail(state.retail);
       }
 
       await render();

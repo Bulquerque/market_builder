@@ -1,30 +1,64 @@
 <div class="stock-modal">
   <h3 id="stock-heading"></h3>
-  <p id="stock-capacity"></p>
-  <p id="stock-cargo-space"></p>
-  <p class="stock-help" data-message="company_stock.hold_help"></p>
 
-  <!-- Result of the last action -->
-  <div id="stock-action-message" class="company-action-message hidden"></div>
-
-  <div class="stock-table">
-    <div class="stock-row stock-header">
-      <span data-message="company_stock.good_heading"></span>
-      <span data-message="company_stock.stock_heading"></span>
-      <span data-message="company_stock.company_cargo_heading"></span>
-      <span data-message="company_stock.player_cargo_heading"></span>
-      <span data-message="company_stock.hold_heading"></span>
-      <span data-message="company_stock.quantity_label"></span>
-      <span></span>
-    </div>
-    <div id="stock-goods">
-      <!-- One row per good, from templates/stock-item.html -->
-    </div>
+  <div class="company-management-tabs" role="tablist">
+    <button class="action-btn company-management-tab-btn" type="button" role="tab" data-tab="stock" aria-controls="stock-tab-stock" aria-selected="true" data-message="company_stock.tabs.stock"></button>
+    <button class="action-btn company-management-tab-btn" type="button" role="tab" data-tab="retail" aria-controls="stock-tab-retail" aria-selected="false" tabindex="-1" data-message="company_stock.tabs.retail"></button>
   </div>
-  <p id="stock-empty" class="hidden" data-message="company_stock.empty"></p>
 
-  <h4 data-message="company_stock.buildings_heading"></h4>
-  <ul id="stock-buildings">
-    <!-- Each producing building, flagged when its market is full -->
-  </ul>
+  <div id="stock-tab-stock" role="tabpanel" data-tab-panel="stock">
+    <p id="stock-capacity"></p>
+    <p id="stock-cargo-space"></p>
+    <p class="stock-help" data-message="company_stock.hold_help"></p>
+
+    <!-- Result of the last action -->
+    <div id="stock-action-message" class="company-action-message hidden"></div>
+
+    <div class="stock-table">
+      <div class="stock-row stock-header">
+        <span data-message="company_stock.good_heading"></span>
+        <span data-message="company_stock.stock_heading"></span>
+        <span data-message="company_stock.company_cargo_heading"></span>
+        <span data-message="company_stock.player_cargo_heading"></span>
+        <span data-message="company_stock.hold_heading"></span>
+        <span data-message="company_stock.quantity_label"></span>
+        <span></span>
+      </div>
+      <div id="stock-goods">
+        <!-- One row per good, from templates/stock-item.html -->
+      </div>
+    </div>
+    <p id="stock-empty" class="hidden" data-message="company_stock.empty"></p>
+
+    <h4 data-message="company_stock.buildings_heading"></h4>
+    <ul id="stock-buildings">
+      <!-- Each producing building, flagged when its market is full -->
+    </ul>
+  </div>
+
+  <!-- Retail (M2.4, D-119): the world's basket and how it was sold -->
+  <div id="stock-tab-retail" class="hidden" role="tabpanel" data-tab-panel="retail">
+    <p id="retail-help" class="stock-help"></p>
+    <div class="stock-table">
+      <div class="retail-row stock-header">
+        <span data-message="company_stock.retail.tier_heading"></span>
+        <span data-message="company_stock.retail.good_heading"></span>
+        <span data-message="company_stock.retail.today_heading"></span>
+        <span data-message="company_stock.retail.centers_heading"></span>
+        <span data-message="company_stock.retail.builtin_heading"></span>
+        <span data-message="company_stock.retail.short_heading"></span>
+      </div>
+      <div id="retail-goods">
+        <!-- One row per basket good, from templates/retail-item.html -->
+      </div>
+    </div>
+    <p id="retail-no-day" class="stock-help hidden" data-message="company_stock.retail.no_last_day"></p>
+    <p id="retail-day-note" class="stock-help hidden" data-message="company_stock.retail.last_day_note"></p>
+
+    <h4 data-message="company_stock.retail.centers_list_heading"></h4>
+    <ul id="retail-centers">
+      <!-- What each Retail Center sold the last day -->
+    </ul>
+    <p id="retail-no-centers" class="hidden" data-message="company_stock.retail.no_centers"></p>
+  </div>
 </div>

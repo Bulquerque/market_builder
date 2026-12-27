@@ -16,7 +16,8 @@ const { runWorldDay } = require('./worldDay');
 const { REASONS } = require('./money');
 const { pricingContext, marketRoom } = require('../pricing');
 const { Corporation } = require('../corporation');
-const { createTestGame, giveCredits, createTestRecipeContent } = require('../testFixtures');
+const { createTestGame, giveCredits, createTestRecipeContent, setMarketStock: setStock,
+  productionEntry: entryFor } = require('../testFixtures');
 const { loadInternals } = require('../internals');
 const { grantBuilding } = require('../construction');
 
@@ -55,17 +56,6 @@ function withFactories(recipeIds, extraCash = 20000) {
 }
 
 /**
- * Set a market's stock of a good to an exact level.
- * @param {Object} world - Stellar object with a market.
- * @param {string} goodName - Good id.
- * @param {number} units - Stock wanted.
- * @returns {void}
- */
-function setStock(world, goodName, units) {
-  world.adjustMarketStock(goodName, units - world.getMarketStock(goodName));
-}
-
-/**
  * Fill a market to its stock cap, so it buys no more of the good (D-79).
  * @param {Object} world - Stellar object with a market.
  * @param {string} goodName - Good id.
@@ -75,16 +65,6 @@ function setStock(world, goodName, units) {
 function fillToCap(world, goodName, ctx) {
   const priceCtx = pricingContext(world, goodName, ctx.goodsData, ctx.internals);
   world.adjustMarketStock(goodName, marketRoom(priceCtx, world.getMarketStock(goodName), ctx.internals));
-}
-
-/**
- * One building's result in a world day summary.
- * @param {Object} summary - From `runWorldDay()`.
- * @param {number} buildingId - Instance id.
- * @returns {Object} The production entry.
- */
-function entryFor(summary, buildingId) {
-  return summary.production.find((entry) => entry.buildingId === buildingId);
 }
 
 describe('factories (M2.3)', () => {
@@ -128,6 +108,7 @@ describe('factories (M2.3)', () => {
 
     test('runs a day follow the world\'s rating in the recipe\'s category (D-91)', () => {
       const world = { productivityModifiers: { metal: 3, food: 10, chemicals: 2, energy: 7 } };
+      // The fixture's Factory has manufactorUnits 5
       expect(factoryRunsPerDay(world, buildingsData.Factory, recipes.flour, {})).toBe(30);
       expect(factoryRunsPerDay({ productivityModifiers: { food: 5 } }, buildingsData.Factory, recipes.flour, {}))
         .toBe(15);
@@ -135,23 +116,26 @@ describe('factories (M2.3)', () => {
   });
 
   describe('a world\'s day with factories', () => {
-    test('a Farm feeds its company\'s flour mill directly; the mill buys the rest and sells flour; money balances (D-61)', () => {
-      const { game, world, company, ctx } = withFactories(['flour']);
+    test('a Farm feeds its company\'s flour mills directly; the last mill buys the rest and they sell flour; money balances (D-61)', () => {
+      const { game, world, company, ctx } = withFactories(['flour', 'flour', 'flour']);
       const cashBefore = company.getBalance();
 
       const summary = runWorldDay(world, ctx);
 
       const farm = entryFor(summary, 1);
-      const mill = entryFor(summary, 2);
-      // The mill runs 30 times (food 10): 120 wheat, 60 from the Farm with no money and 60 bought.
+      const mills = [2, 3, 4].map(id => entryFor(summary, id));
+      // Each mill runs 6 times (food 10, D-113): 72 wheat in all, 60 from the Farm with no money and 12 bought.
       expect(farm).toEqual(expect.objectContaining({ product: 'wheat', capacity: 60, made: 60, supplied: 60,
         revenue: 0 }));
-      expect(mill).toEqual(expect.objectContaining({ product: 'flour', capacity: 30, made: 30,
-        used: { wheat: 120 }, outputs: { flour: 120 } }));
-      expect(mill.inputs).toBeGreaterThan(0);
-      expect(mill.revenue).toBeGreaterThan(0);
-      expect(game.getMoney().transferredByReason[REASONS.FACTORY_INPUT]).toBe(mill.inputs);
-      expect(summary.inputs).toBe(mill.inputs);
+      for (const mill of mills) {
+        expect(mill).toEqual(expect.objectContaining({ product: 'flour', capacity: 6, made: 6,
+          used: { wheat: 24 }, outputs: { flour: 24 } }));
+      }
+      const inputs = mills.reduce((total, mill) => total + mill.inputs, 0);
+      expect(mills[2].inputs).toBeGreaterThan(0);
+      expect(mills.reduce((total, mill) => total + mill.revenue, 0)).toBeGreaterThan(0);
+      expect(game.getMoney().transferredByReason[REASONS.FACTORY_INPUT]).toBe(inputs);
+      expect(summary.inputs).toBe(inputs);
       expect(company.getStock(world.id, 'wheat')).toBe(0);
       expect(company.getBalance() - cashBefore).toBe(summary.revenue - summary.upkeep - summary.inputs);
       expect(game.auditMoney().balanced).toBe(true);
@@ -163,7 +147,7 @@ describe('factories (M2.3)', () => {
 
       const summary = runWorldDay(world, ctx);
 
-      expect(entryFor(summary, 2)).toEqual(expect.objectContaining({ capacity: 30, made: 0, inputs: 0, revenue: 0 }));
+      expect(entryFor(summary, 2)).toEqual(expect.objectContaining({ capacity: 6, made: 0, inputs: 0, revenue: 0 }));
       expect(entryFor(summary, 1)).toEqual(expect.objectContaining({ supplied: 0, made: 60 }));
       expect(game.getMoney().transferredByReason[REASONS.FACTORY_INPUT] || 0).toBe(0);
       expect(game.auditMoney().balanced).toBe(true);
@@ -172,13 +156,13 @@ describe('factories (M2.3)', () => {
     test('runs are partial when only some flour has takers', () => {
       const { world, ctx } = withFactories(['flour']);
       fillToCap(world, 'flour', ctx);
-      world.adjustMarketStock('flour', -40);
+      world.adjustMarketStock('flour', -12);
 
       const summary = runWorldDay(world, ctx);
 
       const mill = entryFor(summary, 2);
       expect(mill.made).toBeGreaterThan(0);
-      expect(mill.made).toBeLessThanOrEqual(10);
+      expect(mill.made).toBeLessThanOrEqual(3);
       expect(mill.outputs.flour).toBe(mill.made * 4);
     });
 
@@ -189,37 +173,40 @@ describe('factories (M2.3)', () => {
       const summary = runWorldDay(world, ctx);
 
       const mill = entryFor(summary, 2);
-      expect(mill.made).toBe(30);
-      expect(mill.stocked).toBe(120);
+      expect(mill.made).toBe(6);
+      expect(mill.stocked).toBe(24);
       expect(mill.revenue).toBe(0);
-      expect(company.getStock(world.id, 'flour')).toBe(120);
+      expect(company.getStock(world.id, 'flour')).toBe(24);
     });
 
-    test('with cash at its reserve a mill buys nothing and runs on its own wheat alone (D-110)', () => {
-      const { game, world, company, ctx } = withFactories(['flour'], 0);
+    test('with cash at its reserve mills buy nothing and run on their own wheat alone (D-110)', () => {
+      const { game, world, company, ctx } = withFactories(['flour', 'flour', 'flour'], 0);
+      // Flour is held, so the first mills' sales don't lift cash above the reserve before the last one buys.
+      company.setHeld(world.id, 'flour', true);
       company.setFactoryCashReserve(company.getBalance());
 
       const summary = runWorldDay(world, ctx);
 
-      const mill = entryFor(summary, 2);
-      expect(mill.inputs).toBe(0);
-      expect(mill.made).toBe(15);
-      expect(mill.used).toEqual({ wheat: 60 });
+      const mills = [2, 3, 4].map(id => entryFor(summary, id));
+      expect(mills.map(mill => mill.inputs)).toEqual([0, 0, 0]);
+      // 60 wheat from the Farm is 15 runs: 6, 6 and 3.
+      expect(mills.map(mill => mill.made)).toEqual([6, 6, 3]);
       expect(game.getMoney().transferredByReason[REASONS.FACTORY_INPUT] || 0).toBe(0);
     });
 
     test('input purchases never take company cash below its reserve', () => {
-      const { world, company, ctx } = withFactories(['flour'], 0);
-      const reserve = company.getBalance() - 100;
+      const { world, company, ctx } = withFactories(['flour', 'flour', 'flour'], 0);
+      company.setHeld(world.id, 'flour', true);
+      const reserve = company.getBalance() - 40;
       company.setFactoryCashReserve(reserve);
 
       const summary = runWorldDay(world, ctx);
 
-      const mill = entryFor(summary, 2);
+      const mill = entryFor(summary, 4);
       expect(mill.inputs).toBeGreaterThan(0);
-      expect(mill.inputs).toBeLessThanOrEqual(100);
-      expect(mill.made).toBeGreaterThan(15);
-      expect(mill.made).toBeLessThan(30);
+      expect(mill.inputs).toBeLessThanOrEqual(40);
+      expect(mill.made).toBeGreaterThan(3);
+      expect(mill.made).toBeLessThan(6);
     });
 
     test('a two-stage chain runs both stages the same day: the bakery uses the mill\'s flour', () => {
@@ -258,7 +245,7 @@ describe('factories (M2.3)', () => {
 
       const summary = runWorldDay(world, ctx);
 
-      expect(entryFor(summary, 2)).toEqual(expect.objectContaining({ made: 0, capacity: 0, upkeep: 100 }));
+      expect(entryFor(summary, 2)).toEqual(expect.objectContaining({ made: 0, capacity: 0, upkeep: 20 }));
     });
   });
 
@@ -270,8 +257,8 @@ describe('factories (M2.3)', () => {
       const { factories, need } = planFactories(world, ctx);
 
       expect(factories).toHaveLength(1);
-      expect(factories[0]).toEqual(expect.objectContaining({ capacity: 30, planned: 30, stage: 1 }));
-      expect(need.wheat).toBe(100);
+      expect(factories[0]).toEqual(expect.objectContaining({ capacity: 6, planned: 6, stage: 1 }));
+      expect(need.wheat).toBe(4);
     });
 
     test('marketTakes is 0 without a market and at the cap', () => {
@@ -295,11 +282,11 @@ describe('factories (M2.3)', () => {
   test('projectedMargin prices a recipe at today\'s quotes, less the Factory\'s wages and energy', () => {
     const { world, ctx } = withFactories(['flour']);
     const margin = projectedMargin(world, ctx.recipes.flour, ctx.buildingsData.Factory, ctx.goodsData, ctx.internals);
-    expect(margin.runsPerDay).toBe(30);
+    expect(margin.runsPerDay).toBe(6);
     expect(Number.isInteger(margin.perDay)).toBe(true);
     const noMarket = { productivityModifiers: world.productivityModifiers, marketState: null };
     const atValues = projectedMargin(noMarket, ctx.recipes.flour, ctx.buildingsData.Factory, ctx.goodsData, ctx.internals);
-    // 30 runs × (4 flour × 19 − 4 wheat × 8) − 100 upkeep
-    expect(atValues.perDay).toBe(30 * ((4 * ctx.goodsData.flour.value) - (4 * ctx.goodsData.wheat.value)) - 100);
+    // 6 runs × (4 flour × 19 − 4 wheat × 8) − 20 upkeep
+    expect(atValues.perDay).toBe(6 * ((4 * ctx.goodsData.flour.value) - (4 * ctx.goodsData.wheat.value)) - 20);
   });
 });

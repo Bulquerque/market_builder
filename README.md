@@ -192,16 +192,17 @@ The game uses a configurable data directory system to support multiple languages
 
 - **buildings.json** - Building types with properties:
   - `label` - Name shown to players
-  - `buildable` - Whether players can build it. Only Farm, Ranch, Mine, Well, Factory and Warehouse are buildable
-    for now; the others wait until they have an effect
+  - `buildable` - Whether players can build it. Only Farm, Ranch, Mine, Well, Factory, Retail Center and Warehouse
+    are buildable for now; the others wait until they have an effect
   - `products` - What a production building can be set to make: a Farm grows wheat, yeast, cotton or wood, a
     Ranch raises livestock, a Mine extracts metal ore, silica or rare earths, and a Well pumps water, crude oil
     or natural gas. Each makes its product every day and sells it into its world's market, or stores it when the
     company holds that good there
   - `value` - Base value of the building
   - `image` - Path to building image
+  - `retail` - For a Retail Center, the percent of each good a world's people buy each day that it can sell (40)
   - `storage` - Metric tons of goods the building lets its company keep at the world (Farm, Ranch, Mine and Well 300,
-    Factory 50, Warehouse 2000). The player can load the company's stock into the ship's hold and unload it at
+    Factory and Retail Center 50, Warehouse 2000). The player can load the company's stock into the ship's hold and unload it at
     another company world, or sell it at any market for the company
   - Energy, shields, and weapon capabilities
   - Production capabilities (manufacturing, farming, mining, etc.)
@@ -403,8 +404,19 @@ allow. Inputs come from the company's own stock at the world first, including wh
 and Wells made that day, which costs nothing; the rest are bought from the local market, never taking company
 cash below the Factory Cash Reserve set in the company window (1,000 credits until you change it). Output goes to
 the company's next factory on the same world, then into storage if you hold that good, then to the market. A
-chain on one world (wheat → flour → bread) runs end to end in a single day. For now people buy only a little
-bread and clothing, so factories have few buyers; retail arrives in the next update.
+chain on one world (wheat → flour → bread) runs end to end in a single day. A Factory makes about what one large
+world's people buy of its product: a bakery on a Farm World bakes about 60 bread a day.
+
+### Retail
+
+Every world's people buy a basket of finished goods each day: basic goods (bread, clothing, glassware) everywhere,
+comfort goods (prepared meals, furniture, jackets) as their wallet nears healthy, and premium goods (electronics,
+consumer goods, jewelry) only when it is richer still. The world's class matters too: Farm Worlds buy few comfort
+and premium goods, Trading Posts buy every tier. The market sells them what it has. A Retail Center sells first:
+up to 40% of each good, from your company's stock at the world (today's factory output included), then from
+goods it buys at the market, at a retail price above the market's. It pays on large, rich worlds and loses money
+on small ones. The Owner Stockpile's Retail tab shows the world's basket, what your Retail Centers sold the last
+day, what the market covered and what went short.
 
 ## Starting a Game
 

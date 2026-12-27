@@ -43,6 +43,8 @@ All interface code lives in this directory tree.
     through `runMoneyAction()`
   - Layout: Switch sits on its building's row beside the picker, and Build on the new building's picker line
     (`.building-new`); both are narrower than `.action-btn`'s full width
+  - **Retail Center (M2.4):** a building's `retail` share shows in its benefits line
+    (`construction.menu.benefits.retail`)
   - The day's console line is `time.day_summary_factories` (naming `inputs`) on days the company's factories
     bought inputs, `time.day_summary` otherwise
 - **Company stock** (M2.2, D-95 to D-98): an Owner Stockpile button sits next to Buildings at a world the company
@@ -54,9 +56,13 @@ All interface code lives in this directory tree.
   `#company-cargo-section` and sells it with `trade-goods` `action: 'sell_company'`; hold space counts company
   cargo (`playerState.companyCargo`); every hold-space display (ship status, trade window) weighs both through
   `gameHelpers.calculateHoldMass(playerState, goodsData)`
+  - **Retail tab (M2.4, D-119):** the modal has Stock and Retail tabs (`gameHelpers.selectTab()`). Retail renders
+    `state.retail`: one `templates/retail-item.html` row per basket good (tier, wanted today, and the last day's
+    Retail Center sales, market and shortfall), and one `company_stock.retail.center_line` per Retail Center
 
 - Load HTML templates from `app/templates/` or `app/modals/` via shared helpers (`window.gameHelpers.loadTemplate()` in renderer modules)
-- Use available shared helpers in `app/gameHelpers.js`: `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
+- Use available shared helpers in `app/gameHelpers.js`: `selectTab(root, tabName)` (tabs marked `role="tab"
+  data-tab`, panels `role="tabpanel" data-tab-panel`; `companyModal.js` still has its own, see debt), `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
 - For new cross-module utility logic, add it to `app/gameHelpers.js` and export it via `window.gameHelpers` instead of duplicating per file
 - See Code Style: No HTML in JS rule
 - CSS files in `app/css/` (one per page + shared)

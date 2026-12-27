@@ -5,7 +5,8 @@ const {
   loadTemplate,
   logClientError,
   applyMessageLabels,
-  resolveMessageText
+  resolveMessageText,
+  selectTab
 } = require('./gameHelpers');
 
 describe('gameHelpers', () => {
@@ -212,6 +213,35 @@ describe('gameHelpers', () => {
 
       await expect(resolveMessageText('new_game.generate', {}, 'fallback')).resolves.toBe('fallback');
       expect(window.logger.error).toHaveBeenCalledWith('Error resolving message text:', expect.any(Error));
+    });
+  });
+
+  describe('selectTab', () => {
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    test('selects the named tab and shows only its panel', () => {
+      const root = document.createElement('div');
+      for (const name of ['stock', 'retail']) {
+        const button = document.createElement('button');
+        button.setAttribute('role', 'tab');
+        button.dataset.tab = name;
+        const panel = document.createElement('div');
+        panel.setAttribute('role', 'tabpanel');
+        panel.dataset.tabPanel = name;
+        root.append(button, panel);
+      }
+
+      selectTab(root, 'retail');
+
+      const [stockTab, stockPanel, retailTab, retailPanel] = root.children;
+      expect(retailTab.getAttribute('aria-selected')).toBe('true');
+      expect(retailTab.getAttribute('tabindex')).toBe('0');
+      expect(stockTab.getAttribute('aria-selected')).toBe('false');
+      expect(stockPanel.classList.contains('hidden')).toBe(true);
+      expect(retailPanel.classList.contains('hidden')).toBe(false);
+      expect(() => selectTab(null, 'retail')).not.toThrow();
     });
   });
 

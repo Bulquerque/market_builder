@@ -97,6 +97,9 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - Methods: `getMarketStock()`, `adjustMarketStock()`, `getShieldStrength()`, `getCannonStrength()`, `addFighters()`, `updatePopulation()`, `calculateValue()`, `getBuildingSlots()`, `describeBuildings()`, `describeConstruction()`, `onTick(data)` (automatic time-based updates)
   - **Construction rules live in `src/construction.js`**, not here (D-73)
   - **Wallet**: `wallet` holds the population's money (a money holder: `getBalance()`)
+  - **Retail day (M2.4, D-119):** `getRetailDay()` / `setRetailDay()` hold the last day's retail at a company world
+    (`{ demand, centers, builtIn, shortages }`), written by `runWorldDay()` and shown in the retail panel; saved
+    with the world, null in older saves
   - **Display**: `describeBuildings()` groups finished buildings by type and product with a count;
     `describeConstruction()` lists the queue with ticks left. `getCurrentLocationState()` attaches them as
     `buildingSummary` and `constructionSummary`, with `buildingSlots`
@@ -184,8 +187,9 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `market_full` (`{ room }`). Selling loops must size their trades by it, as `tradeWithMarket()` does
   - **Every trade path prices through `quote()`**: player trades, construction materials, factory inputs and sales
     of output. Don't compute a price any other way
-  - Ideal stock's demand term is `idealStockDays` × (the basket's daily demand + `factoryDailyDemand()`, what the
-    world's Factories use beyond what its own buildings can make, D-112)
+  - Ideal stock's demand term is `idealStockDays` × (the basket's daily demand, by tier, class and wallet health
+    since M2.4, + `factoryDailyDemand()`, what the world's Factories use beyond what its own buildings can make,
+    D-112)
   - Invariants the round-trip tests rely on: the buy price never rises with stock, the sell ratio is at most
     `MAX_SELL_RATIO` (0.8), `walletFactor` (from `src/economy/wallets.js`) is at most 1, the per-trade limit holds, and unit prices round to
     whole credits in the market's favour (buys up, sells down, never below 1). Totals are exactly quantity ×
@@ -215,13 +219,22 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     carries `recipes` since M2.3, and the player's totals `inputs`; net = revenue − upkeep − inputs):
     - `production.js`: products (Farm, Ranch, Mine, Well), daily output (rate × rating ÷ 10 × `unitsPerRatePoint`)
       and upkeep, pure
-    - `demand.js`: the daily basket populations consume, finished goods only (bread and clothing, provisional;
-      D-59, D-77), pure; `pricing.js` uses it for ideal stock's demand term. Say "consume", never "eat". Since
-      M2.3 also `factoryDailyUse()`, `ownDailyCapacity()` and `factoryDailyDemand()` (the factory term, D-112)
-    - `worldDay.js`: one world's day, in order, each building instance on its own (D-60). **Since M2.3:** factories
-      are planned first (`planFactories()`), extraction hands its output to the company's own consumers first
-      (`supplied`, into stock with no money, D-61), then factories run in recipe-stage order (`runFactory()`),
-      then every building's upkeep; the summary's `inputs` is what factories paid (`factory_input`). Then: production into the
+    - `demand.js`: the daily basket populations buy, finished goods only, pure (D-59, D-77; tiers since M2.4,
+      D-116): `TIERS` (basic, comfort, premium), `getDemandTuning()` (`tiers`, `walletPhase`, `classWeights`,
+      `idealStockDays`, plus the flattened `basket` and `tierOf`), `walletHealth()`, `tierFactor()` (class weight ×
+      wallet phase), `dailyDemand()`, `dailyBasket()`, `basketByTier()` (the retail panel). Demand depends on the
+      world's wallet, so prices move with it. `pricing.js` uses it for ideal stock's demand term. Say "consume",
+      never "eat". Since M2.3 also `factoryDailyUse()`, `ownDailyCapacity()` and `factoryDailyDemand()` (the
+      factory term, D-112)
+    - `worldDay.js`: one world's day, in order, each building instance on its own (D-60). **Since M2.4:** the day's
+      basket (`dailyBasket()`) and the Retail Centers' share of it (`planRetail()`) come first; factories are
+      planned (`planFactories(world, ctx, retailPlan.total)`, retail counting as an own consumer), extraction
+      hands its output to the company's own consumers first (`supplied`, into stock with no money, D-61), then
+      factories run in recipe-stage order (`runFactory()`), then Retail Centers (`runRetail()`, before upkeep and
+      the overnight sale so they sell the company's stock), then every building's upkeep; the summary's `inputs`
+      is what the company paid the market for goods (`factory_input`, `retail_stock`), `retail` what its centers
+      sold, and `productionSales` adds retail sales of today's output (D-117). Built-in retail (`consume()`) then
+      takes the rest of the basket from market stock. Then: production into the
       company's stock if the good is held or the world has no market (up to storage; M2.2, D-95, D-97), the rest
       sold into the local market through `quote()` (the wallet pays the owner, `production_sale`; a building
       makes only what goes into stock plus what the wallet buys and the market has room for, D-55, D-79; `full` in
@@ -235,11 +248,16 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       is short of; it never takes a surplus away** (D-78): raw goods leave a world only through trade, a
       factory or retail. `tradeWithMarket()` (`marketTrade.js`) is the one chunked trading loop all of them use.
       Whole units only; fractions carry on each instance. Nothing runs on a world no company owns
-    - `marketTrade.js` (M2.3): `tradeWithMarket(world, good, units, side, counterparty, reason, ctx, { budget })`
-      and `splitWhole()`, moved out of worldDay.js so factories can use them
+    - `marketTrade.js` (M2.3): `tradeWithMarket(world, good, units, side, counterparty, reason, ctx, { budget,
+      maxUnitPrice })` and `splitWhole()`, moved out of worldDay.js so factories and retail can use them
+    - `retail.js` (M2.4, D-63, D-68, D-115, D-117): `getRetailTuning()` (`retail.priceMarkup`), `retailShare()`
+      (buildings.json `retail`, a percent), `isRetailCenter()`, `retailUnitPrice()` (market buy price × markup),
+      `planRetail()` (each center's share of each good, in building order, at most the demand), `runRetail()`
+      (own stock first, then bought from the market below the retail price within cash above the reserve; the
+      wallet pays `retail_sale`; goods it can't pay for stay in stock)
     - `factories.js` (M2.3, D-61, D-104 to D-112): `buildingChoices()`, `buildingRecipes()`, `instanceRecipe()`,
       `factoryRunsPerDay()`, `factoryInputGoods()`, `marketTakes()` (what a market buys, estimated low),
-      `planFactories()` (from the last stage back: runs = min(capacity, takers: downstream own need, storage if
+      `planFactories(world, ctx, ownDemand)` (other own consumers such as retail seed its `need`; from the last stage back: runs = min(capacity, takers: downstream own need, storage if
       held, `marketTakes()`); its `need` is what extraction supplies first), `affordableRuns()`, `runFactory()`
       (inputs from own stock, then bought within cash above the reserve; outputs to planned own consumers, storage
       if held, the market, and any leftover into stock), `projectedMargin()` (the recipe picker's figure)
@@ -249,12 +267,14 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       day's total and pays each world whose buildings sold production today `salesShare` × those sales, at
       most `worldDailyCapShare` × its healthy wallet a day (`money_growth` for both); credits over the cap are
       never created. New money passes through the galaxy so it can be routed differently later (D-76); the
-      galaxy's balance ends the step unchanged. Sales are each summary's `productionSales` (output sold that day,
-      never stock sold, D-99), so hauled goods earn no new money. It reads the worlds step's `report.worlds`, so it runs right
+      galaxy's balance ends the step unchanged. Sales are each summary's `productionSales` (output made and sold
+      that day, into the market or by a Retail Center, never stock sold, D-99, D-117), so hauled goods earn no new
+      money. It reads the worlds step's `report.worlds`, so it runs right
       after it
     - `recirculation.js`: `rate` × the galaxy's gap to its target moved to or from wallets, split by healthy
-      wallet (`recirculation`). It creates no money
-    - Tuning: the `production`, `demand`, `drift`, `recirculation` and `moneyGrowth` blocks of
+      wallet (`recirculation`). It creates no money. `rate` is 0.3 since M2.4: the bigger basket's drift parks
+      about (drift ÷ rate) in the galaxy
+    - Tuning: the `production`, `demand`, `retail`, `drift`, `recirculation` and `moneyGrowth` blocks of
       `data/game_internals.json`
   - Tuning is the `money` block of `data/game_internals.json`
 
@@ -267,7 +287,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 
 - **src/stockActions.js** - The player's stock actions (M2.2, D-95 to D-98), each taking the game first:
   `getCompanyStockState()` (the stock panel: extraction buildings and, since M2.3, Factories with their recipe; the
-  goods a building makes or uses are always listed), `setStockHold()`, `loadCompanyStock()` (stock → company cargo,
+  goods a building makes or uses are always listed; since M2.4 `retail`, the Retail tab's state from
+  `describeRetail()`: the basket by tier, today's demand, the last day's split and each center's sales), `setStockHold()`, `loadCompanyStock()` (stock → company cargo,
   within hold space), `unloadToCompanyStock(game, good, qty, source)` (`company` cargo, or the player's own as an
   investment in kind; within storage), `sellCompanyCargo()` (at any market, the world paying the company,
   `company_cargo_sale`). At-the-world actions need the player docked or landed at a world their company controls
@@ -306,7 +327,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 
 - **src/testFixtures.js** - Shared test fixtures from real classes: `createTestPlayerData()`,
   `createTestSettings()`, `createTestUniverse()` (three real systems and stellar objects),
-  `createTestGame(internalsOverrides)` (a started game on that universe). Prefer these to plain-object mocks
+  `createTestGame(internalsOverrides)` (a started game on that universe), and for daily-cycle tests
+  `createDayContext(game, world)`, `setMarketStock(world, good, units)` and `productionEntry(summary, id)`. Prefer these to plain-object mocks
   in tests that save, load or tick
 
 - **src/contentCache.js** - Cached loader for content files under `data/`

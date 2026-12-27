@@ -43,17 +43,17 @@ describe('recirculation (M1.4, D-53; growth moved out in M1.6)', () => {
     const game = createTestGame();
     const money = game.getMoney();
     const worlds = game.getUniverse().stellarObjects;
-    // Drift-like income: the galaxy is 2,000 over its target; 10% of it is paid out.
+    // Drift-like income: the galaxy is 2,000 over its target; 30% of it is paid out (M2.4).
     money.transfer(worlds[0], game.getGalaxy(), 2000, REASONS.DRIFT);
     const endowedBefore = money.getTotalEndowed();
     const walletsBefore = worlds.map((world) => world.getBalance());
 
     const result = runRecirculation(optionsFor(game));
 
-    expect(result).toEqual({ paid: 200, collected: 0 });
+    expect(result).toEqual({ paid: 600, collected: 0 });
     expect(money.getTotalEndowed()).toBe(endowedBefore);
     const gains = worlds.map((world, index) => world.getBalance() - walletsBefore[index]);
-    expect(gains.reduce((sum, gain) => sum + gain, 0)).toBe(200);
+    expect(gains.reduce((sum, gain) => sum + gain, 0)).toBe(600);
     // Split by healthy wallet: the Farm World gets more than Earth-like Terra, and a world with no healthy
     // wallet gets nothing.
     const harvest = worlds.findIndex((world) => world.id === 3);

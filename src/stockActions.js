@@ -9,6 +9,8 @@ const { controlledLocalWorld, findControllingCorporation } = require('./construc
 const { storageCapacity, stockMass, stockRoom, unitsThatFit } = require('./economy/companyStock');
 const { isProducer, resolveProduct } = require('./economy/production');
 const { instanceRecipe } = require('./economy/factories');
+const { basketByTier } = require('./economy/demand');
+const { isRetailCenter, retailShare } = require('./economy/retail');
 const { pricingContext, marketRoom } = require('./pricing');
 
 /** The two refusals for a world the player isn't at or doesn't control, in this module's wording. */
@@ -138,6 +140,71 @@ function describeStockBuilding(game, world, instance) {
 }
 
 /**
+ * Add up an object's numbers.
+ * @param {Object<string, number>} [values={}] - Numbers by key.
+ * @returns {number} Their sum.
+ * @example
+ * sumValues({ bread: 20, clothing: 3 }); // 23
+ */
+function sumValues(values = {}) {
+  return Object.values(values).reduce((total, value) => total + (Number(value) || 0), 0);
+}
+
+/**
+ * The retail panel's state at a world (M2.4, D-119): one row per basket good with its tier, what the population
+ * wants today, and the last day's split between Retail Centers, built-in retail and what went short; and what each
+ * Retail Center sold the last day.
+ * @param {Object} game - The game.
+ * @param {Object} world - Stellar object.
+ * @returns {{centerCount: number, sharePercent: number, hasLastDay: boolean, goods: Object[], centers: Object[]}}
+ *   `goods`: `{ goodName, label, tier, today, wanted, centers, builtIn, short }` (the last four from the last day);
+ *   `centers`: `{ id, label, units, fromMarket, revenue, cost }`.
+ * @example
+ * describeRetail(game, world).goods[0]; // { goodName: 'bread', tier: 'basic', today: 58, centers: 23, ... }
+ */
+function describeRetail(game, world) {
+  const goodsData = game.getMarket().getGoodsData();
+  const buildingsData = game.getBuildingsData() || {};
+  const centerData = Object.values(buildingsData).find(isRetailCenter);
+  const last = typeof world.getRetailDay === 'function' ? world.getRetailDay() : null;
+  const soldByCenters = {};
+  for (const center of last?.centers || []) {
+    for (const [goodName, units] of Object.entries(center.sold || {})) {
+      soldByCenters[goodName] = (soldByCenters[goodName] || 0) + units;
+    }
+  }
+  const goods = basketByTier(world, game.getInternals()).flatMap(({ tier, goods: tierGoods }) =>
+    tierGoods.map(({ goodName, demand }) => ({
+      goodName,
+      label: goodsData?.[goodName]?.label || goodName,
+      tier,
+      today: Math.round(demand),
+      wanted: last?.demand?.[goodName] || 0,
+      centers: soldByCenters[goodName] || 0,
+      builtIn: last?.builtIn?.[goodName] || 0,
+      short: last?.shortages?.[goodName] || 0
+    })));
+  const centers = (last?.centers || []).map((center) => {
+    const type = world.buildings.get(center.buildingId)?.type;
+    return {
+      id: center.buildingId,
+      label: buildingsData[type]?.label || centerData?.label || type || '',
+      units: sumValues(center.sold),
+      fromMarket: sumValues(center.fromMarket),
+      revenue: center.revenue || 0,
+      cost: center.cost || 0
+    };
+  });
+  return {
+    centerCount: world.buildings.list().filter(instance => isRetailCenter(buildingsData[instance.type])).length,
+    sharePercent: Math.round(retailShare(centerData) * 100),
+    hasLastDay: Boolean(last),
+    goods,
+    centers
+  };
+}
+
+/**
  * The company stock panel's state at the player's current world (D-98): storage, every good the panel lists
  * (stored, held, in the hold, or made or used by a building here) and the buildings that make something
  * (extraction and, since M2.3, Factories with their recipe), each flagged when a market for what it makes is full
@@ -145,7 +212,8 @@ function describeStockBuilding(game, world, instance) {
  * @param {Object} game - The game.
  * @returns {Object} `{ success: true, objectId, objectName, companyName, capacity, used, cargoSpaceLeft, goods:
  *   [{ goodName, label, stock, held, companyCargo, playerCargo }], buildings: [{ id, type, label, product,
- *   productLabel, makes, uses, marketFull }] }`, or `{ success: false, reason }`.
+ *   productLabel, makes, uses, marketFull }], retail }` (the retail tab's state, `describeRetail()`, M2.4), or
+ *   `{ success: false, reason }`.
  * @example
  * const state = getCompanyStockState(game);
  */
@@ -190,7 +258,8 @@ function getCompanyStockState(game) {
     used: Math.round(stockMass(company, world.id, goodsData) * 100) / 100,
     cargoSpaceLeft: game.getMarket().cargoSpaceLeft(player),
     goods,
-    buildings
+    buildings,
+    retail: describeRetail(game, world)
   };
 }
 

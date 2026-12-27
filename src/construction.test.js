@@ -163,7 +163,7 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
         recipe: {
           inputs: [{ goodName: 'wheat', label: 'Wheat', quantity: 4 }],
           outputs: [{ goodName: 'flour', label: 'Flour', quantity: 4 }],
-          runsPerDay: 30,
+          runsPerDay: 6,
           perDay: expect.any(Number)
         }
       });

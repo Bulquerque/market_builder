@@ -1,6 +1,8 @@
 /**
- * One world's day, in the roadmap's order: factories planned, extraction (own consumers first, then into stock or
- * sold), factories in stage order (M2.3), upkeep, the sale of stock not held (M2.2), consumption, then drift.
+ * One world's day, in order: the basket wanted today and the Retail Centers' share of it (M2.4), factories planned
+ * (retail counts as an own consumer), extraction (own consumers first, then into stock or sold), factories in stage
+ * order (M2.3), Retail Centers (own stock, then goods bought from the market; M2.4, D-68), upkeep, the sale of stock
+ * not held (M2.2), built-in retail (the rest of the basket, from market stock), then drift.
  * `StellarObject.runDay()` calls `runWorldDay()`; the `worlds` daily step calls that for every world.
  *
  * Money moves only through `money.transfer()`:
@@ -17,7 +19,10 @@
  *   (`upkeep_goods`) or, for any shortfall, from the galaxy (`upkeep_import`); these are charges a company
  *   can't refuse, so they may overdraw it. Upkeep goods come from the company's own stock at the world first
  *   (no money moves) and scale with the share of output made (D-55)
- * - consumption moves no money: the population buys from its own market, and the wallet is the same pot
+ * - a Retail Center sells to the population at its retail price, the wallet paying the company (`retail_sale`),
+ *   and buys what the company's stock lacks from the market (`retail_stock`); see `retail.js`
+ * - built-in retail (consumption) moves no money: the population takes what's left of its basket from its own
+ *   market, which already paid for its stock
  * - drift brings in what a market is short of, from the galaxy at the world's own market price, through
  *   `quote()`, as an outside trader would (`drift`, D-56). It never takes a surplus away: raw goods leave a
  *   world only through trade, a factory or retail (D-78)
@@ -39,6 +44,7 @@ const {
 } = require('./production');
 const { splitWhole, tradeWithMarket } = require('./marketTrade');
 const { planFactories, runFactory, factoryInputGoods } = require('./factories');
+const { planRetail, runRetail } = require('./retail');
 
 /** Used when `game_internals.json` has no `drift` block. Keep in step with that file. */
 const DEFAULT_DRIFT_TUNING = Object.freeze({ rate: 0.25 });
@@ -170,26 +176,48 @@ function produce(world, buildingData, instance, ctx, need = {}) {
 }
 
 /**
- * Run the world's buildings for the day (D-60, M2.3): plan the factories, run each extraction building (own
- * consumers first), run the factories in stage order, then pay every building's upkeep. Nothing runs on a world
- * no company owns.
+ * Units each good the world's buildings made today, from their results: extraction products and factory outputs.
+ * @param {Map<number, Object>} results - Results by building id.
+ * @returns {Object<string, number>} Units by good id.
+ * @example
+ * unitsMadeToday(results); // { wheat: 60, flour: 24 }
+ */
+function unitsMadeToday(results) {
+  const made = {};
+  for (const result of results.values()) {
+    const outputs = result.outputs || (result.product && result.made > 0 ? { [result.product]: result.made } : {});
+    for (const [goodName, units] of Object.entries(outputs)) {
+      made[goodName] = (made[goodName] || 0) + units;
+    }
+  }
+  return made;
+}
+
+/**
+ * Run the world's buildings for the day (D-60, M2.3, M2.4): plan the factories (counting what the Retail Centers
+ * can sell as an own need), run each extraction building (own consumers first), run the factories in stage order,
+ * run the Retail Centers, then pay every building's upkeep. Nothing runs on a world no company owns.
  * @param {Object} world - Stellar object.
  * @param {Object} ctx - Day context.
- * @returns {{production: Object[], revenue: number, upkeep: number, inputs: number}} Per-building results in
- *   the world's building order, credits from sales, upkeep, and credits paid for factory inputs.
+ * @param {Object} [retailPlan] - `planRetail()`'s result; none by default.
+ * @returns {{production: Object[], revenue: number, productionSales: number, upkeep: number, inputs: number,
+ *   retail: Object|null}} Per-building results in the world's building order, credits from sales (retail
+ *   included), the part that counts as output sold today (D-99, D-117), upkeep, credits paid the market for goods
+ *   (factory inputs and goods Retail Centers resell), and `runRetail()`'s result.
  * @example
- * const { revenue, upkeep, inputs } = runBuildings(world, ctx);
+ * const { revenue, upkeep, inputs } = runBuildings(world, ctx, planRetail(world, basket, ctx));
  */
-function runBuildings(world, ctx) {
+function runBuildings(world, ctx, retailPlan = { centers: [], total: {} }) {
   const production = [];
   let revenue = 0;
+  let productionSales = 0;
   let upkeep = 0;
   let inputs = 0;
   if (!ctx.company) {
-    return { production, revenue, upkeep, inputs };
+    return { production, revenue, productionSales, upkeep, inputs, retail: null };
   }
 
-  const plan = planFactories(world, ctx);
+  const plan = planFactories(world, ctx, retailPlan.total);
   const results = new Map();
   const shares = new Map();
   for (const instance of world.buildings.list()) {
@@ -202,6 +230,16 @@ function runBuildings(world, ctx) {
   }
   for (const entry of plan.factories) {
     results.set(entry.instance.id, runFactory(world, entry, ctx));
+  }
+  productionSales = [...results.values()].reduce((total, result) => total + result.revenue, 0);
+  const retail = retailPlan.centers.length > 0 ? runRetail(world, retailPlan, ctx, unitsMadeToday(results)) : null;
+  if (retail) {
+    productionSales += retail.todaysOutput;
+    retail.centers.forEach((center, index) => {
+      const capacity = Object.values(retailPlan.centers[index].capacity).reduce((sum, units) => sum + units, 0);
+      results.set(center.buildingId, { capacity, made: Object.values(center.sold).reduce((sum, units) => sum + units, 0),
+        revenue: center.revenue, inputs: center.cost, sold: center.sold });
+    });
   }
 
   for (const instance of world.buildings.list()) {
@@ -224,7 +262,7 @@ function runBuildings(world, ctx) {
     inputs += result.inputs;
     production.push(result);
   }
-  return { production, revenue, upkeep, inputs };
+  return { production, revenue, productionSales, upkeep, inputs, retail };
 }
 
 /**
@@ -267,18 +305,22 @@ function sellStock(world, ctx) {
 }
 
 /**
- * The population consumes its daily basket from the market. No money moves.
+ * Built-in retail (D-63): the population takes the rest of its daily basket, after what Retail Centers sold it,
+ * from the market. No money moves: the market already paid for its stock.
  * @param {Object} world - Stellar object with a market.
- * @param {Object} ctx - Day context (`internals`).
- * @returns {{consumed: Object<string, number>, shortages: Object<string, number>}} Units consumed, and units
- *   wanted but not in stock, by good id.
+ * @param {Object<string, number>} basket - Units wanted today by good id (`dailyBasket()`).
+ * @param {Object<string, number>} [served={}] - Units Retail Centers sold today by good id.
+ * @returns {{consumed: Object<string, number>, shortages: Object<string, number>}} Units taken from the market,
+ *   and units wanted but neither sold nor in stock, by good id.
  * @example
- * consume(farmWorld, ctx); // { consumed: { bread: 13, clothing: 3 }, shortages: {} }
+ * consume(farmWorld, { bread: 58, clothing: 3 }, { bread: 23 }); // { consumed: { bread: 35, clothing: 3 }, ... }
  */
-function consume(world, ctx) {
+function consume(world, basket, served = {}) {
   const consumed = {};
   const shortages = {};
-  for (const [goodName, wanted] of Object.entries(dailyBasket(world, ctx.internals))) {
+  for (const [goodName, total] of Object.entries(basket)) {
+    const wanted = Math.max(0, total - (served[goodName] || 0));
+    if (wanted === 0) continue;
     const used = Math.min(wanted, world.getMarketStock(goodName));
     if (used > 0) {
       world.adjustMarketStock(goodName, -used);
@@ -297,7 +339,7 @@ function consume(world, ctx) {
  * @param {Object} world - Stellar object with a market.
  * @param {string} goodName - Good id.
  * @param {Object} good - Catalog entry.
- * @param {Object} basket - `demand.basket` tuning.
+ * @param {Object} basket - Every basket good's amount (`getDemandTuning().basket`).
  * @param {Object} [internals={}] - Parsed `game_internals.json`.
  * @returns {boolean} True when drift applies to the good here.
  * @example
@@ -345,20 +387,29 @@ function drift(world, ctx) {
  *   where company is the world's owner or null for an Independent world.
  * @returns {{worldId: number, worldName: string, owner: string, production: Object[],
  *   stockSold: Object<string, number>, revenue: number, productionSales: number, upkeep: number, inputs: number,
- *   consumed: Object<string, number>, shortages: Object<string, number>, drift: {bought: number}}} What
- *   happened, for the day's report. `revenue` is every sale to the market, stock included;
- *   `productionSales` is only what the buildings sold from today's output, the measure money growth uses
- *   (D-99), so goods hauled in and sold from stock earn the world no new money. `inputs` is what factories paid
- *   the market for inputs (M2.3); the company's day is revenue − upkeep − inputs.
+ *   retail: {sold: Object<string, number>, revenue: number, cost: number}, consumed: Object<string, number>,
+ *   shortages: Object<string, number>, drift: {bought: number}}} What happened, for the day's report. `revenue`
+ *   is every sale, stock and retail included; `productionSales` is only today's output sold, into the market or
+ *   by a Retail Center, the measure money growth uses (D-99, D-117), so goods hauled in and sold from stock earn
+ *   the world no new money. `inputs` is what the company paid the market for goods: factory inputs (M2.3) and
+ *   goods its Retail Centers resell (M2.4); the company's day is revenue − upkeep − inputs. `consumed` is what
+ *   built-in retail took from the market.
  * @example
  * const summary = runWorldDay(world, ctx);
  */
 function runWorldDay(world, ctx) {
-  const buildings = runBuildings(world, ctx);
   const hasMarket = Boolean(world.marketState);
+  const basket = hasMarket ? dailyBasket(world, ctx.internals) : {};
+  const retailPlan = hasMarket && ctx.company ? planRetail(world, basket, ctx) : { centers: [], total: {} };
+  const buildings = runBuildings(world, ctx, retailPlan);
   const stockSale = hasMarket && ctx.company ? sellStock(world, ctx) : { sold: {}, revenue: 0 };
-  const consumption = hasMarket ? consume(world, ctx) : { consumed: {}, shortages: {} };
+  const retailSold = buildings.retail?.sold || {};
+  const consumption = hasMarket ? consume(world, basket, retailSold) : { consumed: {}, shortages: {} };
   const traded = hasMarket ? drift(world, ctx) : { bought: 0 };
+  if (hasMarket && ctx.company && typeof world.setRetailDay === 'function') {
+    world.setRetailDay({ demand: basket, centers: buildings.retail?.centers || [], builtIn: consumption.consumed,
+      shortages: consumption.shortages });
+  }
   return {
     worldId: world.id,
     worldName: world.name,
@@ -366,9 +417,10 @@ function runWorldDay(world, ctx) {
     production: buildings.production,
     stockSold: stockSale.sold,
     revenue: buildings.revenue + stockSale.revenue,
-    productionSales: buildings.revenue,
+    productionSales: buildings.productionSales,
     upkeep: buildings.upkeep,
     inputs: buildings.inputs,
+    retail: { sold: retailSold, revenue: buildings.retail?.revenue || 0, cost: buildings.retail?.cost || 0 },
     consumed: consumption.consumed,
     shortages: consumption.shortages,
     drift: traded

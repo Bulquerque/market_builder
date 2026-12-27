@@ -34,6 +34,17 @@ describe('trading with a world\'s market (moved from worldDay.js in M2.3)', () =
     expect(game.auditMoney().balanced).toBe(true);
   });
 
+  test('a price cap stops buying before a transaction priced above it (M2.4)', () => {
+    const { world, company, ctx } = setUp();
+    giveCredits(company, 50000, ctx.money);
+    const first = tradeWithMarket(world, 'wheat', 1, 'buy', company, REASONS.RETAIL_STOCK, ctx);
+
+    expect(tradeWithMarket(world, 'wheat', 30, 'buy', company, REASONS.RETAIL_STOCK, ctx,
+      { maxUnitPrice: first.credits - 1 })).toEqual({ units: 0, credits: 0 });
+    expect(tradeWithMarket(world, 'wheat', 5, 'buy', company, REASONS.RETAIL_STOCK, ctx,
+      { maxUnitPrice: first.credits * 10 }).units).toBe(5);
+  });
+
   test('a budget caps what a buyer spends, however much it holds (D-110)', () => {
     const { world, company, ctx } = setUp();
     giveCredits(company, 50000, ctx.money);
