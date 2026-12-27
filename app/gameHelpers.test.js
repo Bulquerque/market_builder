@@ -1,5 +1,6 @@
 const {
   calculateCargoMass,
+  calculateHoldMass,
   replaceMessageVariables,
   loadTemplate,
   logClientError,
@@ -63,6 +64,19 @@ describe('gameHelpers', () => {
       };
       // 6 tons (iron) + 1 ton (food) = 7
       expect(calculateCargoMass(cargo, goodsData)).toBe(7);
+    });
+  });
+
+  describe('calculateHoldMass', () => {
+    const goodsData = { iron: { finishedMass: { mass: 2, units: 'metric tons' } } };
+
+    test('adds the company\'s cargo to the player\'s own, passengers included (D-96)', () => {
+      expect(calculateHoldMass({ cargo: { iron: 1, passengers: 10 }, companyCargo: { iron: 3 } }, goodsData)).toBe(9);
+    });
+
+    test('is 0 for missing cargo or state', () => {
+      expect(calculateHoldMass({}, goodsData)).toBe(0);
+      expect(calculateHoldMass(null, null)).toBe(0);
     });
   });
 

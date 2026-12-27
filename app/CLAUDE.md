@@ -33,17 +33,18 @@ All interface code lives in this directory tree.
   `{ buildingId, product }`. A type that can't be built shows the main process's `refusal` instead of Build.
   World properties list `buildingSummary` (grouped by type and product, with a count), `constructionSummary`
   and `buildingSlots`
-- **Company stock** (M2.2, D-95 to D-98): a Company Stock button sits next to Buildings at a world the company
+- **Company stock** (M2.2, D-95 to D-98): an Owner Stockpile button sits next to Buildings at a world the company
   controls and opens `stockModal.js` (`modals/company-stock.html`, one `templates/stock-item.html` row per good).
   It shows what `get-company-stock` returns (storage, each good's stock, hold setting, company and own cargo, and
   each producing building with `marketFull`), and invokes `set-stock-hold`, `load-company-stock` and
   `unload-to-company-stock` (`source: 'company'` or `'player'`); results go to `#stock-action-message` and the
   console, and the panel re-renders from the main process. The trade window lists the company's cargo in
   `#company-cargo-section` and sells it with `trade-goods` `action: 'sell_company'`; hold space counts company
-  cargo (`playerState.companyCargo`)
+  cargo (`playerState.companyCargo`); every hold-space display (ship status, trade window) weighs both through
+  `gameHelpers.calculateHoldMass(playerState, goodsData)`
 
 - Load HTML templates from `app/templates/` or `app/modals/` via shared helpers (`window.gameHelpers.loadTemplate()` in renderer modules)
-- Use available shared helpers in `app/gameHelpers.js`: `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
+- Use available shared helpers in `app/gameHelpers.js`: `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
 - For new cross-module utility logic, add it to `app/gameHelpers.js` and export it via `window.gameHelpers` instead of duplicating per file
 - See Code Style: No HTML in JS rule
 - CSS files in `app/css/` (one per page + shared)

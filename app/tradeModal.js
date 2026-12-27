@@ -207,8 +207,7 @@
       const cargo = playerState.cargo || {};
       const companyCargo = playerState.companyCargo || {};
       // The company's goods take hold space too (D-96).
-      const cargoUsed = window.gameHelpers.calculateCargoMass(cargo, goodsData) +
-        window.gameHelpers.calculateCargoMass(companyCargo, goodsData);
+      const cargoUsed = window.gameHelpers.calculateHoldMass(playerState, goodsData);
       const cargoCapacity = shipData.cargoCapacity;
 
       document.getElementById('trade-cargo-space').textContent = await resolveMessageText('trade.cargo_space_value', {

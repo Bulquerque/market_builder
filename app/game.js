@@ -396,9 +396,9 @@ document.addEventListener(
         shipMaxEnergy: shipData.energy
       };
 
-      const cargo = playerState.cargo || {};
       const goodsData = await window.api.invoke('get-goods-data');
-      const cargoUsed = window.gameHelpers.calculateCargoMass(cargo, goodsData);
+      // Own cargo and the company's cargo both fill the hold (D-96).
+      const cargoUsed = window.gameHelpers.calculateHoldMass(playerState, goodsData);
 
       let statusText = await resolveMessageText('ui.ship_status.in_space');
       const objects = locationState.objects || [];

@@ -137,7 +137,7 @@
       "take_off": "Take Off",
       "dock": "Dock at {objectName}",
       "land": "Land on {objectName}",
-      "company_stock": "Company Stock"
+      "company_stock": "Owner Stockpile"
     }
   },
   "time": {
@@ -332,7 +332,7 @@
     }
   },
   "company_stock": {
-    "modal_title": "Company Stock",
+    "modal_title": "Owner Stockpile",
     "heading": "{companyName} stock at {objectName}",
     "capacity": "Storage: {used} of {capacity} tons",
     "cargo_space": "Hold space free: {free} tons",

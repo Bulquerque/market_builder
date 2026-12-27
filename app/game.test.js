@@ -112,6 +112,7 @@ async function loadGameJs() {
   window.commandParser = { parse: jest.fn() };
   window.gameHelpers = {
     calculateCargoMass: jest.fn().mockReturnValue(0),
+    calculateHoldMass: gameHelpers.calculateHoldMass,
     loadTemplate: gameHelpers.loadTemplate,
     resolveMessageText: gameHelpers.resolveMessageText,
     applyMessageLabels: gameHelpers.applyMessageLabels,
@@ -527,6 +528,24 @@ describe('game.js coordinator', () => {
       await ctx.updateShipStatus();
 
       expect(document.getElementById('ship-clock').textContent).toBe('Day 4 · Week 2 (tick 2/10)');
+    });
+
+    test('cargo counts the company\'s goods in the hold as well as the player\'s own (D-96)', async () => {
+      const locationState = createMockLocationState();
+      locationState.playerState.cargo = { wheat: 10 };
+      locationState.playerState.companyCargo = { wheat: 50 };
+      window.api = createMockApi();
+      window.api.getLocationState.mockResolvedValue(locationState);
+      const messages = window.api.invoke.getMockImplementation();
+      window.api.invoke.mockImplementation(async (channel, key) => (channel === 'get-goods-data'
+        ? { wheat: { finishedMass: { mass: 1, units: 'metric tons' } } }
+        : messages(channel, key)));
+
+      await loadGameJs();
+      const ctx = window.navigationHandlers.init.mock.calls[0][0];
+      await ctx.updateShipStatus();
+
+      expect(document.getElementById('ship-cargo').textContent).toBe('60.00');
     });
 
     test('displays ship type and status', async () => {

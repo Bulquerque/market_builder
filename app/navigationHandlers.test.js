@@ -479,7 +479,7 @@ describe('navigationHandlers', () => {
 
       // A world the company controls also gets the company stock button (M2.2, D-98)
       const stockButton = document.querySelector('#local-buttons [data-action="company-stock"]');
-      expect(stockButton.textContent).toBe('Company Stock');
+      expect(stockButton.textContent).toBe('Owner Stockpile');
       stockButton.click();
       expect(mockContext.openStockModal).toHaveBeenCalledWith(state.objects[0]);
     });

@@ -35,6 +35,21 @@
   }
 
   /**
+   * Total mass in the ship's hold: the player's own cargo (passengers included) plus the company's cargo, which
+   * takes hold space like any other (D-96). Every hold-space display uses this.
+   * @param {Object} playerState - Player state with `cargo` and `companyCargo` (either may be missing).
+   * @param {Object} goodsData - Goods data definitions including finishedMass.
+   * @returns {number} Mass in the hold, in metric tons.
+   * @example
+   * calculateHoldMass({ cargo: { wheat: 10 }, companyCargo: { wheat: 50 } }, goodsData); // 60
+   */
+  function calculateHoldMass(playerState, goodsData) {
+    const state = playerState || {};
+    return calculateCargoMass(state.cargo || {}, goodsData || {}) +
+      calculateCargoMass(state.companyCargo || {}, goodsData || {});
+  }
+
+  /**
    * Load an HTML template file and return its text contents.
    * @param {string} templatePath - Relative template path.
    * @returns {Promise<string>} Template HTML as text.
@@ -113,6 +128,7 @@
   const api = {
     resolveMessageText,
     calculateCargoMass,
+    calculateHoldMass,
     replaceMessageVariables,
     loadTemplate,
     logClientError,

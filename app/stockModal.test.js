@@ -86,7 +86,7 @@ describe('stockModal (M2.2)', () => {
 
     await modalManager.openStockModal({ id: 3, name: 'Harvest' });
 
-    expect(document.getElementById('modal-title').textContent).toBe('Company Stock');
+    expect(document.getElementById('modal-title').textContent).toBe('Owner Stockpile');
     expect(document.getElementById('stock-heading').textContent).toBe('Acme stock at Harvest');
     expect(document.getElementById('stock-capacity').textContent).toBe('Storage: 40 of 300 tons');
     expect(document.getElementById('stock-cargo-space').textContent).toBe('Hold space free: 960.00 tons');
