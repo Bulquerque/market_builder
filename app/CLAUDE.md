@@ -52,6 +52,10 @@ All interface code lives in this directory tree.
   - **Company cash reserve (M2.3, D-110):** the company window's Finance tab has a Factory Cash Reserve field
     filled from `factoryCashReserve` in the company state; Set Reserve invokes `set-company-cash-reserve`
     through `runMoneyAction()`
+  - **Credit tab (M1.9):** `renderCredit()` fills it from `credit` in the company state (owed, limit, available, rating,
+    weekly rate and interest). Borrow invokes `take-company-loan`; Repay and Pay Off in Full, shown only while something
+    is owed, invoke `make-company-loan-payment` with `amount` or `payOff: true`. The week's interest prints as
+    `time.interest_paid` after that day's summary line
   - Layout: Switch sits on its building's row beside the picker, and Build on the new building's picker line
     (`.building-new`); both are narrower than `.action-btn`'s full width
   - **Retail Center (M2.4):** a building's `retail` share shows in its benefits line

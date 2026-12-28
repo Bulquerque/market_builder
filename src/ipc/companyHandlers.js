@@ -1,14 +1,14 @@
 /**
- * IPC handlers for company money: the player investing in a company, company loans from the bank
- * (borrowing, repaying, paying off, and setting a loan's repayment rate), and the cash its factories keep back
- * from buying inputs (M2.3, D-110). Also the list of worlds a company runs (M1.8).
- * Every movement goes through `src/economy/companyFinance.js` and the game's `Money`.
+ * IPC handlers for company money: the player investing in a company, its credit line with the bank (borrowing,
+ * repaying and paying off, M1.9), and the cash its factories keep back from buying inputs (M2.3, D-110). Also the list of worlds a company runs (M1.8).
+ * Every movement goes through `src/economy/companyFinance.js` or `src/bank.js`, and the game's `Money`.
  *
  * The rest of the company handlers (profile, dividends, shares) still live in `src/windowManager.js`; M1.10
  * moves them here (#50).
  */
 const { getCompanyWorlds } = require('../companyWorlds');
-const { transferToCompany, takeCompanyLoan, repayCompanyLoan } = require('../economy/companyFinance');
+const { transferToCompany } = require('../economy/companyFinance');
+const { borrow, repay } = require('../bank');
 
 /**
  * English fallbacks for each finance result, used only when a message key is missing.
@@ -19,12 +19,11 @@ const FALLBACKS = Object.freeze({
   insufficient_credits: 'You only have {available} cr.',
   insufficient_cash: '{companyName} only has {available} cr.',
   bank_reserves_short: 'The bank can lend at most {available} cr right now.',
-  unknown_loan: 'That loan was not found.',
+  credit_limit: 'The bank will lend {companyName} at most {available} cr more.',
+  no_debt: '{companyName} owes the bank nothing.',
   invested: 'You put {amount} cr into {companyName}.',
   loan_taken: '{companyName} borrowed {amount} cr from the bank.',
   loan_repaid: '{companyName} repaid {amount} cr to the bank.',
-  invalid_rate: 'Enter a repayment rate of 0% or more.',
-  rate_set: 'Loan #{loanId} will repay {rate}% at a time.',
   invalid_reserve: 'Enter a whole number of credits, 0 or more.',
   reserve_set: '{companyName}\'s factories will keep {amount} cr back when buying inputs.'
 });
@@ -53,7 +52,7 @@ function registerCompanyHandlers({
    * @param {Object} corporation - Company acted on.
    * @param {{success: boolean, reason?: string, vars?: Object}} result - From companyFinance.
    * @param {string} successKey - Result key used on success.
-   * @param {Object} [extra={}] - More reply fields (such as the loan).
+   * @param {Object} [extra={}] - `vars`: more values for the message.
    * @returns {Object} `{ success, reason?, message, company, ... }`.
    * @example
    * reply(company, result, 'invested', {});
@@ -64,7 +63,6 @@ function registerCompanyHandlers({
     return {
       success: result.success,
       ...(result.success ? {} : { reason: result.reason }),
-      ...(extra.loan ? { loan: extra.loan } : {}),
       message: getMessageText(`company_management.results.${key}`, vars, FALLBACKS[key] || ''),
       company: getCompanyManagementState(corporation)
     };
@@ -88,52 +86,26 @@ function registerCompanyHandlers({
     return reply(corporation, result, 'invested', { vars: { amount } });
   });
 
-  // IPC: Take a new company loan, out of the bank's reserves.
+  // IPC: Borrow on the company's credit line, out of the bank's reserves (M1.9). From anywhere (D-143).
   ipcMain.handle('take-company-loan', (event, payload = {}) => {
     const game = getCurrentGame();
     const corporation = findPlayerControlledCorporation(payload.companyName);
     if (!game || !corporation) {
       return { success: false };
     }
-    const amount = Number(payload.amount);
-    const result = takeCompanyLoan(game.getMoney(), game.getBank(), corporation, amount);
-    return reply(corporation, result, 'loan_taken', { loan: result.loan, vars: { amount } });
+    return reply(corporation, borrow(game, corporation, Number(payload.amount)), 'loan_taken');
   });
 
-  // IPC: Make a payment against an existing company loan, to the bank. With `payOff: true` it pays whatever
-  // remains, read here rather than from the renderer so a stale figure can't over- or underpay.
+  // IPC: Pay back part of what the company owes, never more than all of it. With `payOff: true` it pays whatever is
+  // owed, read here rather than from the renderer so a stale figure can't underpay.
   ipcMain.handle('make-company-loan-payment', (event, payload = {}) => {
     const game = getCurrentGame();
     const corporation = findPlayerControlledCorporation(payload.companyName);
     if (!game || !corporation) {
       return { success: false };
     }
-    const loanId = Number(payload.loanId);
-    const amount = payload.payOff === true
-      ? Number(corporation.findLoan(loanId)?.remainingBalance)
-      : Number(payload.amount);
-    const result = repayCompanyLoan(game.getMoney(), game.getBank(), corporation, loanId, amount);
-    return reply(corporation, result, 'loan_repaid', { vars: { amount } });
-  });
-
-  // IPC: Set a loan's recurring repayment rate. No money moves now; repayments are scheduled by later steps.
-  ipcMain.handle('set-company-loan-repayment-rate', (event, payload = {}) => {
-    const game = getCurrentGame();
-    const corporation = findPlayerControlledCorporation(payload.companyName);
-    if (!game || !corporation) {
-      return { success: false };
-    }
-    const loanId = Number(payload.loanId);
-    const rate = Number(payload.repaymentRate);
-    let result;
-    if (!corporation.findLoan(loanId)) {
-      result = { success: false, reason: 'unknown_loan' };
-    } else if (payload.repaymentRate === '' || !corporation.setLoanRepaymentRate(loanId, rate)) {
-      result = { success: false, reason: 'invalid_rate' };
-    } else {
-      result = { success: true };
-    }
-    return reply(corporation, result, 'rate_set', { vars: { loanId, rate } });
+    const amount = payload.payOff === true ? corporation.getOutstandingDebt() : Number(payload.amount);
+    return reply(corporation, repay(game, corporation, amount), 'loan_repaid');
   });
 
   // IPC: Set the cash the company's factories keep back from buying inputs (D-110). No money moves.

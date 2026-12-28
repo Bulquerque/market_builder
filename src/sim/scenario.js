@@ -20,6 +20,7 @@ const { loadInternals } = require('../internals');
 const { loadContent } = require('../contentCache');
 const { constructBuilding, getBuildOptions } = require('../construction');
 const { createConstructionPayment } = require('../economy/companyFinance');
+const bank = require('../bank');
 const { createTestUniverse } = require('../testFixtures');
 
 const SETTINGS_DIRECTORY = 'data/default/en-us';
@@ -178,13 +179,14 @@ function placeBuilds(game, company, homeWorld, builds, extraWorlds = new Map()) 
  *   home world or on the extra world of the class named in `world`.
  * @param {{good: string, world?: string}[]} [options.holds=[]] - Goods the company holds from day 1 (M2.2,
  *   D-95), on the home world or on the extra world of the class named in `world`.
+ * @param {number} [options.borrow=0] - Credits the company borrows before the builds are paid (M1.9).
  * @returns {{game: Game, company: Object, homeWorld: Object, extraWorlds: Object[], buildings: Object[]}} The
  *   scenario, where `buildings` lists every building's `{ worldId, buildingId, type, product, cost, granted }`.
  * @example
  * const { game, homeWorld } = createScenario({ galaxy: 'small', builds: [{ type: 'Farm', product: 'cotton' }] });
  * createScenario({ worlds: ['Metal World'], builds: [{ type: 'Mine', world: 'Metal World' }] });
  */
-function createScenario({ galaxy = 'default', overrides = {}, worlds = [], builds = [], holds = [] } = {}) {
+function createScenario({ galaxy = 'default', overrides = {}, worlds = [], builds = [], holds = [], borrow = 0 } = {}) {
   const internals = applyOverrides(loadInternals(), overrides);
   const settings = loadContent('game_settings', SETTINGS_DIRECTORY);
   const universe = buildUniverse(galaxy, internals, settings);
@@ -202,6 +204,12 @@ function createScenario({ galaxy = 'default', overrides = {}, worlds = [], build
     granted: true
   }));
   const extraWorlds = new Map([...new Set(worlds)].map((className) => [className, grantWorld(game, company, className)]));
+  if (borrow) {
+    const loan = bank.borrow(game, company, borrow);
+    if (!loan.success) {
+      throw new Error(`Can't borrow ${borrow}: ${loan.reason}${loan.vars.available === undefined ? '' : ` (${loan.vars.available} available)`}`);
+    }
+  }
   const placed = placeBuilds(game, company, homeWorld, builds, extraWorlds)
     .map((entry) => ({ ...entry, granted: false }));
   for (const { good, world: className } of holds) {

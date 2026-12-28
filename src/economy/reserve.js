@@ -2,7 +2,7 @@
  * A pool of money that belongs to no company or world: the bank's reserves and the wider galaxy's
  * reservoir. A money holder (see `balance.js`); only `money.js` changes its balance.
  *
- * M1.7 builds the bank's lending rules (`src/bank.js`) on top of its reserve.
+ * The bank's lending rules are in `src/bank.js`.
  */
 const { toPlainData, restoreFields } = require('../serialization');
 const { SET_BALANCE } = require('./balance');

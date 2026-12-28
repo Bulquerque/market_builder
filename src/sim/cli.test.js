@@ -46,6 +46,7 @@ describe('harness command line (M1.6)', () => {
     expect(parseCommandLine([])).toEqual({ help: false, json: false, chains: null, options: { worlds: [], builds: [], holds: [], overrides: {} } });
     expect(parseCommandLine(['--hold', 'wheat', '--hold', 'cotton@Earth-like']).options.holds)
       .toEqual([{ good: 'wheat' }, { good: 'cotton', world: 'Earth-like' }]);
+    expect(parseCommandLine(['--borrow', '15000']).options.borrow).toBe(15000);
     expect(() => parseCommandLine(['--nope'])).toThrow();
   });
 
@@ -53,6 +54,7 @@ describe('harness command line (M1.6)', () => {
     expect(parseCommandLine(['--chains']).chains).toEqual([]);
     expect(parseCommandLine(['--chain', 'bread', '--chain', 'meals']).chains).toEqual(['bread', 'meals']);
     expect(() => parseCommandLine(['--chains', '--build', 'Farm'])).toThrow('--chains sets its own');
+    expect(() => parseCommandLine(['--chains', '--borrow', '10'])).toThrow('--chains sets its own');
   });
 
   test('main prints the matrix, and exits 2 for a chain it does not know', () => {

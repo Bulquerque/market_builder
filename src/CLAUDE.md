@@ -119,11 +119,29 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `setHeld()`, `getHeldGoods()`. Capacity is not checked here: use `stockRoom()` (src/economy/companyStock.js)
   - **Factory cash reserve (M2.3, D-110):** `getFactoryCashReserve(default)` / `setFactoryCashReserve(credits|null)`;
     null means the `factories.cashReserve` tuning default (`companyCashReserve()` in src/economy/factoryTuning.js)
-  - `calculateTotalValue(universe, shipValues, priceStock)` values stock with a pricer
-    (`game.getStockPricer()`: each unit at its world's market price, the good's value where there is no market)
+  - `calculateTotalValue(universe, shipValues, priceStock, priceBuildings)` is net worth: `calculateAssetValue()` less
+    debt, so borrowing doesn't change it. `calculateCollateral()` is the assets without cash. Stock is valued with
+    `game.getStockPricer()` (each unit at its world's market price, the good's value where there is no market), finished
+    buildings with `createBuildingPricer(game)` (src/companyValue.js); either counts as 0 without its pricer
+  - **Debt (M1.9):** `getOutstandingDebt()`, one number. `addDebt()` / `reduceDebt()` / `countDebtDay()` /
+    `takeDebtDays()` are for src/bank.js only. Loans in older saves become the debt in `fromJSON()`
   - **Ownership is keyed by company name**, so names must be unique and never `INDEPENDENT_OWNER`
     ("Independent", the owner of unowned worlds). `Corporation.checkName(name, otherNames)` is the one rule,
     applied at player creation and on rename (trimmed, compared without case)
+
+- **src/bank.js** - The bank's lending (M1.9, #51, D-140 to D-143). A company asks, the bank decides
+  - `describeCredit(game, company)`: debt, limit (`credit.limitShare` × collateral), available (also capped by the bank's
+    reserves), rating, weekly rate and a week's interest. `borrow()` / `repay()` move the money and the debt together;
+    a repayment never takes more than is owed
+  - `creditTier(debt, collateral, internals)`: rating and rate from leverage. The company's debt and collateral are facts
+    about it; the rating and the rate are the bank's
+  - `runInterest(game, weekEnded)`: run every day by the daily cycle. It adds up the debt each day and at the week's end
+    charges the average, so paying off just before the week ends isn't free. Interest may overdraw the company
+  - **Cash never counts as collateral**, or borrowed cash would raise the limit. The bank keeps its interest and stays
+    out of recirculation. Overdrafts cost nothing until M3.2 (D-142)
+
+- **src/companyValue.js** - `buildingBookValue()` (build credits plus goods at base value), `createBuildingPricer(game)`
+  (`(world) => credits`, finished buildings only) and `companyCollateral(game, company)`
 
 - **src/buildings.js** - A world's buildings (D-60, D-65, D-71, D-73): `WorldBuildings` (instances, queue, next
   id; persisted with its own `toJSON`/`fromJSON`, restored by `StellarObject.fromJSON`), `worldBuildingLimit()`,
@@ -160,7 +178,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     back. `buildBuildingAtCurrentObject(game, type, product)` is the step under it, without that check
 
 - **src/companyWorlds.js** - `getCompanyWorlds(game, company)`: the company window's Worlds tab (D-138), view only:
-  each world's system, value, building slots and `distanceTicks` from the ship (0 in its system, null with no route)
+  each world's system, value (finished buildings included), building slots and `distanceTicks` from the ship (0 in its system, null with no route)
 
 - **src/market.js** - Market stocking and trades
   - `Market` class (built by `Game` with its internals): `initializeMarkets()`, `quoteTrade()`,
@@ -224,8 +242,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `applyStartingPackage()` (company cash)
   - **Tests that move money assert `game.auditMoney().balanced`.** Give a holder credits in tests with
     `giveCredits(holder, amount, game.getMoney())` from `src/testFixtures.js`
-  - `companyFinance.js`: construction payment, `transferToCompany`, `takeCompanyLoan` (out of bank
-    reserves), `repayCompanyLoan`. `wallets.js`: healthy wallets and the price factor (D-39, D-40)
+  - `companyFinance.js`: construction payment and `transferToCompany`. Borrowing is in `src/bank.js`. `wallets.js`: healthy wallets and the price factor (D-39, D-40)
   - **The daily economy (M1.4)**, run by `src/time/dailyCycle.js` through `dailyEconomy.js` (the day context
     carries `recipes` since M2.3, and the player's totals `inputs`; net = revenue − upkeep − inputs):
     - `production.js`: products (Farm, Ranch, Mine, Well), daily output (rate × rating ÷ 10 × `unitsPerRatePoint`)
@@ -316,11 +333,11 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   `load-company-stock`, `unload-to-company-stock` (all invoke). Selling company cargo is `trade-goods` with
   `action: 'sell_company'`
 
-- **src/ipc/companyHandlers.js** - `registerCompanyHandlers(deps)`: `transfer-to-company`, `take-company-loan`,
-  `make-company-loan-payment` (`payOff: true` pays what remains, read in the main process),
-  `set-company-loan-repayment-rate`, `set-company-cash-reserve` (M2.3, D-110: `{ companyName, amount }`, a whole
+- **src/ipc/companyHandlers.js** - `registerCompanyHandlers(deps)`: `transfer-to-company`, `take-company-loan` (`{ companyName, amount }`),
+  `make-company-loan-payment` (`amount`, or `payOff: true` to pay all that is owed, read in the main process),
+  `set-company-cash-reserve` (M2.3, D-110: `{ companyName, amount }`, a whole
   number 0 or more) and `get-company-worlds` (M1.8, `{ worlds }`), with localized `company_management.results.*` messages. `get-company-management-state`
-  (windowManager.js) adds `factoryCashReserve`, the default until set. The other company
+  (windowManager.js) adds `factoryCashReserve`, the default until set, and `credit` (`describeCredit()`, M1.9). The other company
   handlers move here in M1.10 (#50)
 
 - **src/persistence.js** - Save and load
@@ -380,9 +397,9 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     the first `STOP_CONDITIONS` entry that matches a day; add a stop condition there, with a
     `time.stop_reasons.*` message (a test checks every reason has one)
   - `dailyCycle.js`: `DAILY_STEPS`, the day's work in order (worlds, growth, recirculation, interest,
-    solvency, rivals, leaderboard, summaries; the last five are empty placeholders until their milestone). A
+    solvency, rivals, leaderboard, summaries; the last four are empty placeholders until their milestone). A
     step gets `{ game, day, report, tuning }`, may add to the report (`events`, and since M1.4 `worlds`,
-    `player`, `growth`, `recirculation`), and moves money only through `money.js`. A step that throws stops the cycle and reaches
+    `player`, `growth`, `recirculation`, and `interest` since M1.9), and moves money only through `money.js`. A step that throws stops the cycle and reaches
     the caller. Reports carry `dayOfWeek` for display
   - Notice types live in `NOTICE_TYPES`, each with a `time.notices.*` message the renderer shows
 
@@ -399,12 +416,13 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     an extra world before day 1, paid by the company
   - `checks.js`: after every day, money conserved, whole balances (only companies below zero), finite
     non-negative stock, company stock whole, non-negative and within storage (M2.2), and each company's cash
-    change equal to its worlds' revenue less upkeep and factory inputs (M2.3). Checks
+    change equal to its worlds' revenue less upkeep and factory inputs (M2.3), less interest paid (M1.9). Checks
     return failures rather than throwing, so a run reports them all
   - `metrics.js`: payback per building instance and copy number, days its market was full, income per owned world, prices of the basket
     goods and scenario products, money by kind of holder, the money supply. `report.js` prints it as text. Nets
     subtract factory `inputs` (M2.3); own supply moves no money, so in a chain read the world's net.
-    `--build Factory:recipe` builds a Factory set to a recipe
+    `--build Factory:recipe` builds a Factory set to a recipe. `--borrow N` borrows before the builds are paid (M1.9);
+    the summary's `credit` has each company's debt and interest, which the building and world nets leave out
   - `chains.js` (M2.7): `CHAINS`, the chain matrix, and `runChains(options, names)`: each chain's cost, daily gain
     over the same game with nothing built, payback and world wallet change. `--chains` prints it, `--chain name`
     picks parts (run parts side by side; the whole matrix takes most of a minute). It reads the company's whole
@@ -413,7 +431,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     they are about four times slower under Jest
   - `random.js`: a seeded `Math.random` swapped in for the length of a run (`withRandom()`), because the game
     draws from `Math.random` directly. Only the harness does this; the game's own seeded RNG comes in M4.1
-  - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (loans, rivals)
+  - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (rivals)
 
 - **src/ipc/timeHandlers.js** - `registerTimeHandlers(deps)`: `advance-time` (invoke), returning
   `{ success, stopReason, daysAdvanced, notices, days, clock }` or `{ success: false, reason }`

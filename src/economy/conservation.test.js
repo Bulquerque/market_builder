@@ -3,7 +3,8 @@
  * When this fails, the audit's byGroup names the kind of holder that gained or lost credits.
  */
 const { Game } = require('../game');
-const { transferToCompany, takeCompanyLoan, repayCompanyLoan } = require('./companyFinance');
+const { transferToCompany } = require('./companyFinance');
+const { borrow, repay } = require('../bank');
 const { createTestPlayerData, createTestSettings, createTestUniverse, createTestGame } = require('../testFixtures');
 
 describe('money is conserved across a session (M1.2)', () => {
@@ -29,7 +30,7 @@ describe('money is conserved across a session (M1.2)', () => {
     // Invest, borrow, build a Mine on the home world (Harvest, system 3), then repay.
     expect(transferToCompany(money, player, company, 500).success).toBe(true);
     expectBalanced();
-    const { loan } = takeCompanyLoan(money, game.getBank(), company, 3000);
+    expect(borrow(game, company, 3000).success).toBe(true);
     expectBalanced();
 
     player.location = 3;
@@ -42,11 +43,38 @@ describe('money is conserved across a session (M1.2)', () => {
     expect(harvest.getBalance() + game.getGalaxy().getBalance() - walletBefore - galaxyBefore).toBe(built.totalCost);
     expectBalanced();
 
-    expect(repayCompanyLoan(money, game.getBank(), company, loan.id, 1000).success).toBe(true);
+    expect(repay(game, company, 1000).success).toBe(true);
     expectBalanced();
 
     // Nothing was created after the books opened.
     expect(money.getTotalEndowed()).toBe(totalAtStart);
+  });
+
+  test('a company in debt pays interest every week for 180 days, and every credit is accounted for (M1.9)', () => {
+    const game = createTestGame();
+    const company = game.getPlayer().corporation;
+    const bankAtStart = game.getBank().getBalance();
+    const cashAtStart = company.getBalance();
+    expect(borrow(game, company, 15000).success).toBe(true);
+    let earned = 0;
+    let interest = 0;
+    let weeksPaid = 0;
+
+    for (let day = 1; day <= 180; day++) {
+      const report = game.advanceTicks(10, 'test').days[0];
+      earned += report.player.net;
+      interest += report.interest.reduce((sum, entry) => sum + entry.amount, 0);
+      weeksPaid += report.interest.length;
+      expect(report.interest.length).toBe(day % 7 === 0 ? 1 : 0);
+      expect(game.auditMoney().balanced).toBe(true);
+    }
+
+    expect(weeksPaid).toBe(25);
+    expect(interest).toBeGreaterThan(0);
+    expect(company.getOutstandingDebt()).toBe(15000);
+    expect(company.getBalance()).toBe(cashAtStart + 15000 + earned - interest);
+    // The bank keeps what it earns (D-140).
+    expect(game.getBank().getBalance()).toBe(bankAtStart - 15000 + interest);
   });
 
   test('180 days of production, upkeep, consumption, drift and recirculation balance every day (M1.4)', () => {

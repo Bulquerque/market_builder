@@ -37,6 +37,13 @@ describe('harness report (M1.6)', () => {
     expect(text.endsWith('\n')).toBe(true);
   });
 
+  test('a run with debt reports the credit line, and one without leaves it out (M1.9)', () => {
+    const text = formatReport(runSimulation({ days: 7, galaxy: 'small', borrow: 10000 }));
+    expect(text).toContain('| borrow 10000 |');
+    expect(text).toMatch(/Credit at the end[^\n]*\n.*interest paid\n.*10,000/);
+    expect(formatReport(runSimulation({ days: 7, galaxy: 'small' }))).not.toContain('Credit at the end');
+  });
+
   test('a failing run lists its failures, and a building that never pays back says so', () => {
     const result = runSimulation({ days: 2, galaxy: 'small' });
     result.ok = false;

@@ -336,21 +336,11 @@
 .company-management-help {
   color: #a0aec0;
   font-size: 0.9em;
-  margin: 0 0 12px;
+  margin: 8px 0 12px;
 }
 
 .company-management-tab-content {
   --company-form-control-width: 220px;
-}
-
-.company-management-select-input {
-  min-width: 180px;
-  max-width: 260px;
-  padding: 10px;
-  border: 1px solid #4a5568;
-  border-radius: 4px;
-  background: #e2e8f0;
-  color: #1a202c;
 }
 
 .company-management-number-input {

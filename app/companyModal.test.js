@@ -26,13 +26,12 @@ describe('companyModal', () => {
       totalCashReserves: 30000,
       sharesIssued: 2500,
       dividendRate: 3.5,
-      creditRating: 'AA',
-      interestRate: 5.0,
       outstandingDebt: 40000,
+      credit: {
+        debt: 40000, collateral: 240000, limit: 120000, limitShare: 0.5, available: 80000, rating: 'AA',
+        weeklyRate: 0.015, weeklyInterest: 600
+      },
       ships: ['Freighter'],
-      loans: [
-        { id: 1, principal: 50000, remainingBalance: 40000, interestRate: 5.0, repaymentRate: 2.0 }
-      ],
       ...overrides
     };
   }
@@ -93,13 +92,9 @@ describe('companyModal', () => {
 
       expect(document.getElementById('modal-title').textContent).toBe('Company Management');
       expect(document.getElementById('company-name-input').value).toBe('Trade Guild');
-      expect(document.getElementById('company-credit-rating').textContent).toBe('AA');
-      expect(document.getElementById('company-interest-rate').textContent).toBe('5.00%');
       expect(document.getElementById('company-overview-total-value').textContent).toBe('500,000');
       expect(document.getElementById('company-overview-cash-reserves').textContent).toBe('30,000');
       expect(document.getElementById('company-fleet-list').textContent).toContain('Freighter');
-      expect(document.getElementById('company-loans-list').textContent).toContain('Loan #1');
-      expect(document.getElementById('company-loan-select').options).toHaveLength(1);
       expect(document.getElementById('company-loan-actions').classList.contains('hidden')).toBe(false);
       expect(mockContext.refreshCompanyManagementButtons).toHaveBeenCalled();
       expect(messages.missingKeys).toEqual([]);
@@ -117,15 +112,13 @@ describe('companyModal', () => {
       expect(messages.missingKeys).toEqual([]);
     });
 
-    test('shows empty-state lines when the company owns nothing and has no loans', async () => {
-      mockCompanyApi(createCompanyState({ ships: [], loans: [] }));
+    test('shows empty-state lines when the company owns nothing, and no repay controls when it owes nothing', async () => {
+      mockCompanyApi(createCompanyState({ ships: [], credit: { ...createCompanyState().credit, debt: 0, weeklyInterest: 0 } }));
 
       await companyModal.openCompanyManagementModal('Trade Guild');
 
       expect(document.getElementById('company-worlds-list').textContent).toBe('This company owns no worlds.');
       expect(document.getElementById('company-fleet-list').textContent).toBe('No ships owned.');
-      expect(document.getElementById('company-loans-list').textContent).not.toBe('');
-      expect(document.getElementById('company-loan-select').options).toHaveLength(0);
       expect(document.getElementById('company-loan-actions').classList.contains('hidden')).toBe(true);
     });
 
@@ -406,93 +399,42 @@ describe('companyModal', () => {
       delete window.logger;
     });
 
-    describe('one loan interface: pick the loan, the action, a value, Apply', () => {
-      /**
-       * Open the Loans tab and choose an action.
-       * @param {string} action - pay_amount, pay_off or set_rate.
-       * @returns {Promise<{input: HTMLInputElement, label: HTMLElement}>} The value field and its label.
-       */
-      async function chooseLoanAction(action) {
+    describe('Credit tab (M1.9)', () => {
+      const text = (id) => document.getElementById(id).textContent;
+
+      test('shows the credit line, with the limit rule spelled out', async () => {
         mockCompanyApi(createCompanyState());
         await companyModal.openCompanyManagementModal('Trade Guild');
-        document.getElementById('company-tab-loans').click();
-        const actionSelect = document.getElementById('company-loan-action-select');
-        actionSelect.value = action;
-        actionSelect.dispatchEvent(new Event('change'));
-        await flush();
-        mockApi.invoke.mockClear();
-        return {
-          input: document.getElementById('company-loan-value-input'),
-          label: document.getElementById('company-loan-value-label')
-        };
-      }
-
-      test('the actions are listed with localized names', async () => {
-        await chooseLoanAction('pay_amount');
-        const options = Array.from(document.getElementById('company-loan-action-select').options);
-        expect(options.map(option => [option.value, option.textContent])).toEqual([
-          ['pay_amount', 'Pay an amount'],
-          ['pay_off', 'Pay off in full'],
-          ['set_rate', 'Set repayment rate']
-        ]);
-        expect(document.getElementById('company-loan-apply-btn').textContent).toBe('Apply');
+        expect(text('company-tab-loans')).toBe('Credit');
+        expect(text('company-outstanding-debt')).toBe('40,000');
+        expect(text('company-credit-limit')).toBe('120,000');
+        expect(text('company-credit-available')).toBe('80,000');
+        expect(text('company-credit-rating')).toBe('AA');
+        expect(text('company-interest-rate')).toBe('1.50%');
+        expect(text('company-weekly-interest')).toBe('600');
+        expect(text('company-credit-help')).toContain('up to 50% of what your worlds');
+        expect(messages.missingKeys).toEqual([]);
       });
 
-      test('paying an amount sends the selected loan and amount, then refreshes', async () => {
-        const { input, label } = await chooseLoanAction('pay_amount');
-        expect(label.textContent).toBe('Payment:');
-        input.value = '500';
-        document.getElementById('company-loan-apply-btn').click();
+      test('repaying sends the amount, then refreshes', async () => {
+        mockCompanyApi(createCompanyState());
+        await companyModal.openCompanyManagementModal('Trade Guild');
+        mockApi.invoke.mockClear();
+        document.getElementById('company-repay-amount-input').value = '500';
+        document.getElementById('repay-company-loan-btn').click();
         await flush();
 
-        expect(mockApi.invoke).toHaveBeenCalledWith('make-company-loan-payment', {
-          companyName: 'Trade Guild',
-          loanId: '1',
-          amount: '500'
-        });
+        expect(mockApi.invoke).toHaveBeenCalledWith('make-company-loan-payment', { companyName: 'Trade Guild', amount: '500' });
         expect(mockApi.invoke).toHaveBeenCalledWith('get-company-management-state', { companyName: 'Trade Guild' });
       });
 
-      test('paying off shows the remaining balance read-only and asks the main process to pay it all', async () => {
-        const { input } = await chooseLoanAction('pay_off');
-        expect(input.value).toBe('40000');
-        expect(input.disabled).toBe(true);
-        document.getElementById('company-loan-apply-btn').click();
+      test('paying off asks the main process to pay whatever is owed', async () => {
+        mockCompanyApi(createCompanyState());
+        await companyModal.openCompanyManagementModal('Trade Guild');
+        document.getElementById('pay-off-company-loan-btn').click();
         await flush();
 
-        expect(mockApi.invoke).toHaveBeenCalledWith('make-company-loan-payment', {
-          companyName: 'Trade Guild',
-          loanId: '1',
-          payOff: true
-        });
-      });
-
-      test('setting the rate relabels the field, starts it at the current rate, and sends it', async () => {
-        const { input, label } = await chooseLoanAction('set_rate');
-        expect(label.textContent).toBe('Repayment Rate (%):');
-        expect(input.value).toBe('2');
-        expect(input.step).toBe('0.1');
-        input.value = '3';
-        document.getElementById('company-loan-apply-btn').click();
-        await flush();
-
-        expect(mockApi.invoke).toHaveBeenCalledWith('set-company-loan-repayment-rate', {
-          companyName: 'Trade Guild',
-          loanId: '1',
-          repaymentRate: '3'
-        });
-      });
-
-      test('switching back to paying an amount empties and re-enables the field', async () => {
-        const { input, label } = await chooseLoanAction('pay_off');
-        const actionSelect = document.getElementById('company-loan-action-select');
-        actionSelect.value = 'pay_amount';
-        actionSelect.dispatchEvent(new Event('change'));
-        await flush();
-
-        expect(input.value).toBe('');
-        expect(input.disabled).toBe(false);
-        expect(label.textContent).toBe('Payment:');
+        expect(mockApi.invoke).toHaveBeenCalledWith('make-company-loan-payment', { companyName: 'Trade Guild', payOff: true });
       });
     });
   });

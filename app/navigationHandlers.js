@@ -146,6 +146,7 @@
     });
     (result?.days || []).forEach((day) => {
       if (!day?.player || day.player.buildings <= 0) {
+        _showInterest(day);
         return;
       }
       // Days the company's factories bought inputs name that cost too (M2.3)
@@ -157,6 +158,24 @@
         upkeep: day.player.upkeep,
         inputs,
         net: day.player.net
+      });
+      _showInterest(day);
+    });
+  }
+
+  /**
+   * Show the week's interest each of the player's companies paid, on the day it was taken (M1.9).
+   * @param {{interest?: Object[]}} day - A day's report from the main process.
+   * @returns {void}
+   * @example
+   * _showInterest(day);
+   */
+  function _showInterest(day) {
+    (day?.interest || []).filter((entry) => entry.isPlayer).forEach((entry) => {
+      _addMessage('message:time.interest_paid', {
+        companyName: entry.companyName,
+        amount: entry.amount,
+        rate: (entry.weeklyRate * 100).toFixed(2)
       });
     });
   }

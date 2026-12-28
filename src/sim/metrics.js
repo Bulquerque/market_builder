@@ -6,6 +6,7 @@
  * - income per company-owned world: revenue, upkeep, net, wallet, and the new money it was paid
  * - prices of the basket goods and the scenario's products: on the home world, and the mean across markets
  * - money by kind of holder (player, companies, worlds, bank, galaxy): start, end, low and high
+ * - credit: what each company owes at the end and the interest it paid (M1.9)
  * - the money supply: growth paid and held back by caps, recirculation paid and collected
  */
 
@@ -13,6 +14,7 @@ const { quote } = require('../pricing');
 const { getDemandTuning } = require('../economy/demand');
 const { experienceDays } = require('../economy/factoryExperience');
 const { storageCapacity, stockMass } = require('../economy/companyStock');
+const { describeCredit } = require('../bank');
 
 /** Days at the end of a run averaged for each building's late daily net, once prices have settled. */
 const LATE_WINDOW_DAYS = 30;
@@ -99,6 +101,7 @@ function createTracker(scenario) {
     galaxyStart: meanBuyPrice(goodName, game)
   }]));
   const supply = { growth: 0, capped: 0, recirculationPaid: 0, recirculationCollected: 0, endowedAtStart: 0 };
+  const interestPaid = new Map();
   supply.endowedAtStart = game.getMoney().getTotalEndowed();
   let days = 0;
 
@@ -170,6 +173,9 @@ function createTracker(scenario) {
     supply.capped += report.growth?.capped || 0;
     supply.recirculationPaid += report.recirculation?.paid || 0;
     supply.recirculationCollected += report.recirculation?.collected || 0;
+    for (const { companyName, amount } of report.interest || []) {
+      interestPaid.set(companyName, (interestPaid.get(companyName) || 0) + amount);
+    }
     for (const goodName of goods) {
       prices[goodName].home = extendRange(prices[goodName].home, buyPrice(homeWorld, goodName, game));
     }
@@ -193,9 +199,21 @@ function createTracker(scenario) {
   }));
 
   /**
+   * What each company owes at the end, its credit line, and the interest it paid over the run (M1.9).
+   * @returns {{company: string, debt: number, limit: number, rating: string, weeklyRate: number, interest: number}[]}
+   *   One row per company that owes or has paid something.
+   */
+  const creditAtEnd = () => game.getCorporations()
+    .filter((company) => company.getOutstandingDebt() > 0 || interestPaid.has(company.name))
+    .map((company) => {
+      const { debt, limit, rating, weeklyRate } = describeCredit(game, company);
+      return { company: company.name, debt, limit, rating, weeklyRate, interest: interestPaid.get(company.name) || 0 };
+    });
+
+  /**
    * The run's summary.
-   * @returns {Object} `{ days, buildings, worlds, prices, money, supply, stock }`, with `stock` each company's
-   *   goods at each world at the end (M2.2).
+   * @returns {Object} `{ days, buildings, worlds, prices, money, supply, stock, credit }`, with `stock` each company's
+   *   goods at each world at the end (M2.2) and `credit` its debt and interest (M1.9).
    */
   const summarize = () => {
     const copiesSeen = new Map();
@@ -246,7 +264,8 @@ function createTracker(scenario) {
       prices: priceRows,
       money,
       supply: { ...supply, endowedAtEnd: game.getMoney().getTotalEndowed() },
-      stock: stockAtEnd()
+      stock: stockAtEnd(),
+      credit: creditAtEnd()
     };
   };
 

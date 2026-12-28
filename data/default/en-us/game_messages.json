@@ -163,6 +163,7 @@
     "notices": {
       "construction_complete": "Construction of {buildingLabel} finished at {objectName}."
     },
+    "interest_paid": "{companyName} paid the bank {amount} cr in interest for the week, {rate}% of what it owed.",
     "day_summary_factories": "Day {dayOfWeek} · Week {week}: your worlds earned {revenue} cr in sales, paid {inputs} cr for factory inputs and goods to resell, and {upkeep} cr in upkeep (net {net} cr)."
   },
   "passengers": {
@@ -434,7 +435,7 @@
     "tabs": {
       "profile": "Profile",
       "finance": "Finance",
-      "loans": "Loans",
+      "loans": "Credit",
       "worlds": "Worlds"
     },
     "profile": {
@@ -452,7 +453,7 @@
     },
     "finance": {
       "heading": "Dividend and Shares",
-      "total_value": "Total Value:",
+      "total_value": "Net Worth:",
       "cash_reserves": "Cash Reserves:",
       "shares_issued": "Issued Shares:",
       "dividend_rate": "Dividend Rate (%):",
@@ -470,37 +471,30 @@
       "insufficient_credits": "You only have {available} cr.",
       "insufficient_cash": "{companyName} only has {available} cr.",
       "bank_reserves_short": "The bank can lend at most {available} cr right now.",
-      "unknown_loan": "That loan was not found.",
+      "credit_limit": "The bank will lend {companyName} at most {available} cr more.",
+      "no_debt": "{companyName} owes the bank nothing.",
       "invested": "You put {amount} cr into {companyName}.",
       "loan_taken": "{companyName} borrowed {amount} cr from the bank.",
       "loan_repaid": "{companyName} repaid {amount} cr to the bank.",
       "request_failed": "The request could not be completed.",
-      "invalid_rate": "Enter a repayment rate of 0% or more.",
-      "rate_set": "Loan #{loanId} will repay {rate}% at a time.",
       "invalid_reserve": "Enter a whole number of credits, 0 or more.",
       "reserve_set": "{companyName}'s factories will keep {amount} cr back when buying inputs."
     },
     "loans": {
-      "heading": "Loan Management",
+      "heading": "Credit Line",
+      "outstanding_debt": "Owed to the Bank:",
+      "limit": "Credit Limit:",
+      "available": "Can Still Borrow:",
       "credit_rating": "Credit Rating:",
-      "interest_rate": "Interest Rate:",
-      "outstanding_debt": "Outstanding Debt:",
-      "take_loan_amount": "Take Loan Amount:",
-      "take_loan_action": "Take Loan",
-      "outstanding_loans": "Outstanding Loans",
-      "loan_label": "Loan:",
-      "payment_amount": "Payment:",
-      "repayment_rate": "Repayment Rate (%):",
-      "action_label": "Action:",
-      "actions": {
-        "pay_amount": "Pay an amount",
-        "pay_off": "Pay off in full",
-        "set_rate": "Set repayment rate"
-      },
-      "apply": "Apply",
-      "none_outstanding": "No outstanding loans.",
-      "loan_option": "Loan #{loanId} ({balance})",
-      "loan_line": "Loan #{loanId} | Principal: {principal} | Remaining: {remaining} | Interest: {interestRate}% | Repayment: {repaymentRate}%"
+      "interest_rate": "Weekly Interest Rate:",
+      "weekly_interest": "Interest per Week:",
+      "help": "The bank lends up to {limitShare}% of what your worlds, their buildings and your stock are worth. Cash doesn't count. Interest is taken at the end of each week, and the rate rises as you owe more.",
+      "borrow_amount": "Borrow:",
+      "borrow_action": "Borrow",
+      "repay_amount": "Repay:",
+      "repay_action": "Repay",
+      "pay_off": "Everything Owed:",
+      "pay_off_action": "Pay Off in Full"
     },
     "worlds": {
       "heading": "Your Worlds",

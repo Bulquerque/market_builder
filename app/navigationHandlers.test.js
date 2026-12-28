@@ -975,6 +975,27 @@ describe('navigationHandlers', () => {
       expect(mockContext.addMessage).not.toHaveBeenCalledWith('message:time.day_summary', expect.anything());
     });
 
+    test('interest a player\'s company paid gets its own line, even with nothing running; a rival\'s does not (M1.9)', async () => {
+      const interest = [
+        { companyName: 'Trade Guild', amount: 338, weeklyRate: 0.0225, averageDebt: 15000, isPlayer: true },
+        { companyName: 'Rival', amount: 90, weeklyRate: 0.01, averageDebt: 9000, isPlayer: false }
+      ];
+      mockApi.invoke.mockResolvedValue({
+        ...success,
+        mode: 'days',
+        notices: [],
+        days: [
+          { day: 7, dayOfWeek: 7, week: 1, interest, player: { revenue: 240, upkeep: 35, net: 205, buildings: 1 } },
+          { day: 14, dayOfWeek: 7, week: 2, interest, player: { revenue: 0, upkeep: 0, net: 0, buildings: 0 } }
+        ]
+      });
+
+      await navigationHandlers.handleAdvance({ mode: 'days', days: 2 });
+
+      const lines = mockContext.addMessage.mock.calls.filter(([key]) => key === 'message:time.interest_paid');
+      expect(lines).toEqual(Array(2).fill(['message:time.interest_paid', { companyName: 'Trade Guild', amount: 338, rate: '2.25' }]));
+    });
+
     test('the time buttons are command buttons', () => {
       const ids = navigationHandlers.getCommandButtons().map((button) => button.id);
       expect(ids).toEqual(expect.arrayContaining(['advance-day-btn', 'advance-week-btn', 'advance-until-btn']));

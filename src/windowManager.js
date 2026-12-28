@@ -9,6 +9,8 @@ const { registerTimeHandlers } = require('./ipc/timeHandlers');
 const { registerStockHandlers } = require('./ipc/stockHandlers');
 const { sellCompanyCargo } = require('./stockActions');
 const { companyCashReserve } = require('./economy/factoryTuning');
+const { describeCredit } = require('./bank');
+const { createBuildingPricer } = require('./companyValue');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -61,10 +63,14 @@ function registerIpcHandlers(dependencies) {
     }
 
     const game = getCurrentGame();
-    // Company stock counts at its world's market price (M2.2)
-    const priceStock = typeof game?.getStockPricer === 'function' ? game.getStockPricer() : undefined;
+    // Company stock counts at its world's market price (M2.2), buildings at build cost (M1.9)
+    const canPrice = typeof game?.getStockPricer === 'function';
+    const priceStock = canPrice ? game.getStockPricer() : undefined;
+    const priceBuildings = canPrice ? createBuildingPricer(game) : undefined;
     return {
-      ...corporation.getCompanyManagementState(game?.getUniverse(), {}, priceStock),
+      ...corporation.getCompanyManagementState(game?.getUniverse(), {}, priceStock, priceBuildings),
+      // The company's credit line: owed, limit, rating, rate (M1.9)
+      credit: canPrice ? describeCredit(game, corporation) : undefined,
       // What factories keep back from buying inputs, the tuning default until the player sets one (D-110)
       factoryCashReserve: companyCashReserve(corporation, game?.getInternals?.())
     };
@@ -402,7 +408,7 @@ function registerIpcHandlers(dependencies) {
     return { success, company: getCompanyManagementState(corporation) };
   });
 
-  // Company money handlers (transfer to company, loans, repayment rates) live in src/ipc/companyHandlers.js.
+  // Company money handlers (transfer to company, borrowing and repaying) live in src/ipc/companyHandlers.js.
   registerCompanyHandlers({
     ipcMain,
     getCurrentGame,

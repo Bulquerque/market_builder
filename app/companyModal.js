@@ -32,7 +32,6 @@
 
     await _ctx.loadModal(companyManagementTitle, './modals/company-management.html', async () => {
       let selectedCompanyName = companyName;
-      let currentLoans = [];
 
       /**
        * Switch the active company tab.
@@ -61,67 +60,6 @@
             }
           }
         });
-      }
-
-      /**
-       * Replace options in a loan selector with current loan data.
-       * @param {HTMLSelectElement} selectEl - Select element to populate.
-       * @param {Object[]} loans - Loan entries.
-       * @returns {Promise<void>}
-       */
-      async function populateLoanSelect(selectEl, loans) {
-        if (!selectEl) {
-          return;
-        }
-
-        while (selectEl.firstChild) {
-          selectEl.removeChild(selectEl.firstChild);
-        }
-        for (const loan of loans) {
-          const option = document.createElement('option');
-          option.value = String(loan.id);
-          option.textContent = await _ctx.resolveMessageText(
-            'company_management.loans.loan_option',
-            {
-              loanId: loan.id,
-              balance: loan.remainingBalance.toLocaleString()
-            }
-          );
-          selectEl.appendChild(option);
-        }
-      }
-
-      /**
-       * Render outstanding loan items in the modal.
-       * @param {Object[]} loans - Loan entries.
-       * @returns {Promise<void>}
-       */
-      async function renderLoanList(loans) {
-        const loansList = document.getElementById('company-loans-list');
-        if (!loansList) {
-          return;
-        }
-
-        loansList.innerHTML = '';
-
-        if (!Array.isArray(loans) || loans.length === 0) {
-          const noLoansMessage = document.createElement('p');
-          noLoansMessage.textContent = await _ctx.resolveMessageText('company_management.loans.none_outstanding');
-          loansList.appendChild(noLoansMessage);
-          return;
-        }
-
-        for (const loan of loans) {
-          const loanLine = document.createElement('p');
-          loanLine.textContent = await _ctx.resolveMessageText('company_management.loans.loan_line', {
-            loanId: loan.id,
-            principal: loan.principal.toLocaleString(),
-            remaining: loan.remainingBalance.toLocaleString(),
-            interestRate: loan.interestRate.toFixed(2),
-            repaymentRate: loan.repaymentRate.toFixed(2)
-          });
-          loansList.appendChild(loanLine);
-        }
       }
 
       /**
@@ -205,39 +143,37 @@
       }
 
       /**
-       * Fit the loan value field to the chosen action: an amount to pay, the remaining balance (read-only)
-       * for paying off in full, or the loan's repayment rate.
-       * @param {Object} [options={}] - Options.
-       * @param {boolean} [options.clearAmount=false] - Empty the field when switching back to paying an amount.
+       * Fill the Credit tab (M1.9): what the company owes, what it may still borrow, and what it pays. The repay
+       * controls show only while something is owed.
+       * @param {Object} [credit] - `credit` from the company state (`describeCredit()` in src/bank.js).
        * @returns {Promise<void>}
        * @example
-       * await syncLoanValueField({ clearAmount: true });
+       * await renderCredit(companyState.credit);
        */
-      async function syncLoanValueField({ clearAmount = false } = {}) {
-        const action = document.getElementById('company-loan-action-select')?.value || 'pay_amount';
-        const label = document.getElementById('company-loan-value-label');
-        const input = document.getElementById('company-loan-value-input');
-        if (!label || !input) {
+      async function renderCredit(credit) {
+        document.getElementById('company-loan-actions')?.classList.toggle('hidden', !(credit?.debt > 0));
+        if (!credit) {
           return;
         }
-        const loanId = document.getElementById('company-loan-select')?.value;
-        const loan = currentLoans.find(entry => String(entry.id) === loanId);
-
-        const labelKey = action === 'set_rate'
-          ? 'company_management.loans.repayment_rate'
-          : 'company_management.loans.payment_amount';
-        label.dataset.message = labelKey;
-        label.textContent = await _ctx.resolveMessageText(labelKey);
-
-        input.disabled = action === 'pay_off';
-        input.step = action === 'set_rate' ? '0.1' : '1';
-        input.min = action === 'set_rate' ? '0' : '1';
-        if (action === 'pay_off') {
-          input.value = loan ? String(loan.remainingBalance) : '';
-        } else if (action === 'set_rate') {
-          input.value = loan ? String(loan.repaymentRate) : '';
-        } else if (clearAmount) {
-          input.value = '';
+        const values = {
+          'company-outstanding-debt': credit.debt.toLocaleString(),
+          'company-credit-limit': credit.limit.toLocaleString(),
+          'company-credit-available': credit.available.toLocaleString(),
+          'company-credit-rating': credit.rating,
+          'company-interest-rate': `${(credit.weeklyRate * 100).toFixed(2)}%`,
+          'company-weekly-interest': credit.weeklyInterest.toLocaleString()
+        };
+        for (const [id, text] of Object.entries(values)) {
+          const element = document.getElementById(id);
+          if (element) {
+            element.textContent = text;
+          }
+        }
+        const help = document.getElementById('company-credit-help');
+        if (help) {
+          help.textContent = await _ctx.resolveMessageText('company_management.loans.help', {
+            limitShare: Math.round(credit.limitShare * 100)
+          });
         }
       }
 
@@ -336,33 +272,9 @@
           companyDividendRateInput.value = String(companyState.dividendRate);
         }
 
-        const companyCreditRating = document.getElementById('company-credit-rating');
-        if (companyCreditRating) {
-          companyCreditRating.textContent = companyState.creditRating;
-        }
-
-        const companyInterestRate = document.getElementById('company-interest-rate');
-        if (companyInterestRate) {
-          companyInterestRate.textContent = `${companyState.interestRate.toFixed(2)}%`;
-        }
-
-        const companyOutstandingDebt = document.getElementById('company-outstanding-debt');
-        if (companyOutstandingDebt) {
-          companyOutstandingDebt.textContent = companyState.outstandingDebt.toLocaleString();
-        }
-
         await renderWorlds();
         await renderFleetList(companyState.ships || []);
-        await renderLoanList(companyState.loans || []);
-        currentLoans = companyState.loans || [];
-        const loanSelect = document.getElementById('company-loan-select');
-        const previousLoanId = loanSelect?.value;
-        await populateLoanSelect(loanSelect, currentLoans);
-        if (loanSelect && currentLoans.some(loan => String(loan.id) === previousLoanId)) {
-          loanSelect.value = previousLoanId;
-        }
-        document.getElementById('company-loan-actions')?.classList.toggle('hidden', currentLoans.length === 0);
-        await syncLoanValueField();
+        await renderCredit(companyState.credit);
 
         if (typeof _ctx.refreshCompanyManagementButtons === 'function') {
           await _ctx.refreshCompanyManagementButtons();
@@ -516,26 +428,15 @@
         });
       }
 
-      document.getElementById('company-loan-select')?.addEventListener('change', () => syncLoanValueField());
-      document.getElementById('company-loan-action-select')
-        ?.addEventListener('change', () => syncLoanValueField({ clearAmount: true }));
+      document.getElementById('repay-company-loan-btn')?.addEventListener('click', async () => {
+        const repayInput = document.getElementById('company-repay-amount-input');
+        await runMoneyAction('make-company-loan-payment', { amount: repayInput ? repayInput.value : '' });
+      });
 
-      const loanApplyBtn = document.getElementById('company-loan-apply-btn');
-      if (loanApplyBtn) {
-        loanApplyBtn.addEventListener('click', async () => {
-          const loanId = document.getElementById('company-loan-select')?.value || '';
-          const action = document.getElementById('company-loan-action-select')?.value;
-          const value = document.getElementById('company-loan-value-input')?.value || '';
-          if (action === 'set_rate') {
-            await runMoneyAction('set-company-loan-repayment-rate', { loanId, repaymentRate: value });
-          } else if (action === 'pay_off') {
-            // The main process pays whatever remains, so a stale amount on screen can't overpay.
-            await runMoneyAction('make-company-loan-payment', { loanId, payOff: true });
-          } else {
-            await runMoneyAction('make-company-loan-payment', { loanId, amount: value });
-          }
-        });
-      }
+      document.getElementById('pay-off-company-loan-btn')?.addEventListener('click', async () => {
+        // The main process pays whatever is owed, so a stale figure on screen can't underpay.
+        await runMoneyAction('make-company-loan-payment', { payOff: true });
+      });
 
       setActiveTab('profile');
       await refreshCompanyState();

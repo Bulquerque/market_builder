@@ -8,7 +8,8 @@
  * sell production (`moneyGrowth.js`, D-54).
  *
  * The split follows healthy wallets (a log of population) rather than raw population, which would send about
- * 90% to Farm Worlds. The bank stays out until credit in M1.9 (D-58).
+ * 90% to Farm Worlds. The bank takes no part: it keeps the interest it
+ * collects (D-140).
  */
 
 const { REASONS } = require('./money');

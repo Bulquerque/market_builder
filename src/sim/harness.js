@@ -32,6 +32,7 @@ const MAX_FAILURES_KEPT = 50;
  * @param {string[]} [options.worlds=[]] - Classes of extra worlds handed to the company (D-81).
  * @param {{good: string, world?: string}[]} [options.holds=[]] - Goods the company holds (M2.2, D-95), on the
  *   home world or on the extra world of the class named in `world`.
+ * @param {number} [options.borrow=0] - Credits the company borrows before day 1, before the builds are paid (M1.9).
  * @param {{type: string, product?: string, world?: string}[]} [options.builds=[]] - Buildings to queue, on the
  *   home world or on an extra world named by class.
  * @returns {{options: Object, ok: boolean, failureCount: number, failures: Object[], summary: Object}} The
@@ -49,7 +50,8 @@ function runSimulation(options = {}) {
     overrides: options.overrides ?? {},
     worlds: options.worlds ?? [],
     builds: options.builds ?? [],
-    holds: options.holds ?? []
+    holds: options.holds ?? [],
+    borrow: options.borrow ?? 0
   };
   if (!Number.isSafeInteger(run.days) || run.days < 1) {
     throw new Error(`Days must be a whole number of 1 or more, got ${run.days}`);

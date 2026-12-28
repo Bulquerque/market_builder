@@ -76,6 +76,18 @@
 <div id="company-tab-content-loans" class="company-management-tab-content hidden" role="tabpanel">
   <h3 id="company-loans-heading" data-message="company_management.loans.heading"></h3>
   <div class="player-stat">
+    <span id="company-outstanding-debt-label" data-message="company_management.loans.outstanding_debt" class="player-stat-label"></span>
+    <span id="company-outstanding-debt" class="player-stat-value"></span>
+  </div>
+  <div class="player-stat">
+    <span id="company-credit-limit-label" data-message="company_management.loans.limit" class="player-stat-label"></span>
+    <span id="company-credit-limit" class="player-stat-value"></span>
+  </div>
+  <div class="player-stat">
+    <span id="company-credit-available-label" data-message="company_management.loans.available" class="player-stat-label"></span>
+    <span id="company-credit-available" class="player-stat-value"></span>
+  </div>
+  <div class="player-stat">
     <span id="company-credit-rating-label" data-message="company_management.loans.credit_rating" class="player-stat-label"></span>
     <span id="company-credit-rating" class="player-stat-value"></span>
   </div>
@@ -84,34 +96,26 @@
     <span id="company-interest-rate" class="player-stat-value"></span>
   </div>
   <div class="player-stat">
-    <span id="company-outstanding-debt-label" data-message="company_management.loans.outstanding_debt" class="player-stat-label"></span>
-    <span id="company-outstanding-debt" class="player-stat-value"></span>
+    <span id="company-weekly-interest-label" data-message="company_management.loans.weekly_interest" class="player-stat-label"></span>
+    <span id="company-weekly-interest" class="player-stat-value"></span>
   </div>
+  <p id="company-credit-help" class="company-management-help"></p>
 
   <div class="player-stat company-management-form-row">
-    <label id="company-loan-amount-label" data-message="company_management.loans.take_loan_amount" for="company-loan-amount-input" class="player-stat-label"></label>
+    <label id="company-loan-amount-label" data-message="company_management.loans.borrow_amount" for="company-loan-amount-input" class="player-stat-label"></label>
     <input id="company-loan-amount-input" type="number" min="1" step="1" class="company-management-number-input">
-    <button id="take-company-loan-btn" data-message="company_management.loans.take_loan_action" class="action-btn company-management-inline-btn"></button>
+    <button id="take-company-loan-btn" data-message="company_management.loans.borrow_action" class="action-btn company-management-inline-btn"></button>
   </div>
-
-  <h4 id="company-outstanding-loans-heading" data-message="company_management.loans.outstanding_loans"></h4>
-  <div id="company-loans-list"></div>
 
   <div id="company-loan-actions" class="hidden">
     <div class="player-stat company-management-form-row">
-      <label id="company-loan-select-label" data-message="company_management.loans.loan_label" for="company-loan-select" class="player-stat-label"></label>
-      <select id="company-loan-select" class="company-management-select-input"></select>
-      <label id="company-loan-action-label" data-message="company_management.loans.action_label" for="company-loan-action-select" class="player-stat-label"></label>
-      <select id="company-loan-action-select" class="company-management-select-input">
-        <option value="pay_amount" data-message="company_management.loans.actions.pay_amount"></option>
-        <option value="pay_off" data-message="company_management.loans.actions.pay_off"></option>
-        <option value="set_rate" data-message="company_management.loans.actions.set_rate"></option>
-      </select>
+      <label id="company-repay-amount-label" data-message="company_management.loans.repay_amount" for="company-repay-amount-input" class="player-stat-label"></label>
+      <input id="company-repay-amount-input" type="number" min="1" step="1" class="company-management-number-input">
+      <button id="repay-company-loan-btn" data-message="company_management.loans.repay_action" class="action-btn company-management-inline-btn"></button>
     </div>
     <div class="player-stat company-management-form-row">
-      <label id="company-loan-value-label" data-message="company_management.loans.payment_amount" for="company-loan-value-input" class="player-stat-label"></label>
-      <input id="company-loan-value-input" type="number" min="1" step="1" class="company-management-number-input">
-      <button id="company-loan-apply-btn" data-message="company_management.loans.apply" class="action-btn company-management-inline-btn"></button>
+      <span id="company-pay-off-label" data-message="company_management.loans.pay_off" class="player-stat-label"></span>
+      <button id="pay-off-company-loan-btn" data-message="company_management.loans.pay_off_action" class="action-btn company-management-inline-btn"></button>
     </div>
   </div>
 </div>

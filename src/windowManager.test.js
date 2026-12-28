@@ -360,7 +360,6 @@ describe('windowManager IPC registration', () => {
       description: 'Old description',
       setDividendRate: jest.fn(() => true),
       issueShares: jest.fn(() => true),
-      setLoanRepaymentRate: jest.fn(() => true),
       getCompanyManagementState: jest.fn(() => ({ companyName: 'Test Corp' }))
     };
 
@@ -411,12 +410,11 @@ describe('windowManager IPC registration', () => {
       shares: '100'
     }).success).toBe(true);
 
-    // Loans and transfer-to-company are registered here but tested with a real game in
+    // Borrowing, repaying and transfer-to-company are registered here but tested with a real game in
     // src/ipc/companyHandlers.test.js.
     expect(context.handleHandlers['take-company-loan']).toEqual(expect.any(Function));
     expect(context.handleHandlers['make-company-loan-payment']).toEqual(expect.any(Function));
     expect(context.handleHandlers['transfer-to-company']).toEqual(expect.any(Function));
-    expect(context.handleHandlers['set-company-loan-repayment-rate']).toEqual(expect.any(Function));
     // advance-time is registered here and tested in src/ipc/timeHandlers.test.js.
     expect(context.handleHandlers['advance-time']).toEqual(expect.any(Function));
     expect(context.handleHandlers['set-building-product']).toEqual(expect.any(Function));
@@ -440,11 +438,9 @@ describe('windowManager IPC registration', () => {
       .toEqual({ success: false });
     expect(handleHandlers['take-company-loan']({}, { companyName: 'Missing', amount: 10 }))
       .toEqual({ success: false });
-    expect(handleHandlers['make-company-loan-payment']({}, { companyName: 'Missing', loanId: 1, amount: 10 }))
+    expect(handleHandlers['make-company-loan-payment']({}, { companyName: 'Missing', amount: 10 }))
       .toEqual({ success: false });
     expect(handleHandlers['transfer-to-company']({}, { companyName: 'Missing', amount: 10 }))
-      .toEqual({ success: false });
-    expect(handleHandlers['set-company-loan-repayment-rate']({}, { companyName: 'Missing', loanId: 1, repaymentRate: 0.1 }))
       .toEqual({ success: false });
   });
 
