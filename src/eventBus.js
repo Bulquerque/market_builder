@@ -110,7 +110,9 @@ class EventBus {
    * eventBus.emit('day', { day: 3 });
    */
   emit(eventName, data) {
-    // Call function-based listeners
+    // Snapshot subscribers before a direct listener can clear or change them.
+    const subs = this.subscribers.get(eventName);
+    const subscribers = subs ? [...subs] : [];
     const callbacks = this.listeners.get(eventName);
     if (callbacks) {
       [...callbacks].forEach(callback => {
@@ -123,10 +125,9 @@ class EventBus {
     }
 
     // Call subscriber object methods
-    const subs = this.subscribers.get(eventName);
-    if (subs) {
+    if (subscribers.length) {
       const methodName = 'on' + eventName.charAt(0).toUpperCase() + eventName.slice(1);
-      [...subs].forEach(subscriber => {
+      subscribers.forEach(subscriber => {
         try {
           subscriber[methodName](data);
         } catch (error) {
@@ -137,25 +138,28 @@ class EventBus {
   }
 
   /**
-   * Remove all listeners for an event, or all events if no event name specified
+   * Remove callbacks and subscribers for one event, or for all events if omitted.
    * @param {string} [eventName] - Optional event name to clear listeners for
    */
   clear(eventName) {
     if (eventName) {
       this.listeners.delete(eventName);
+      this.subscribers.delete(eventName);
     } else {
       this.listeners.clear();
+      this.subscribers.clear();
     }
   }
 
   /**
-   * Get the number of listeners for an event
+   * Count registered callbacks and distinct subscriber objects for an event.
    * @param {string} eventName - Name of the event
    * @returns {number} Number of listeners
    */
   listenerCount(eventName) {
     const callbacks = this.listeners.get(eventName);
-    return callbacks ? callbacks.length : 0;
+    const subscribers = this.subscribers.get(eventName);
+    return (callbacks?.length ?? 0) + (subscribers?.size ?? 0);
   }
 }
 

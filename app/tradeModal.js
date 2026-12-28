@@ -199,8 +199,7 @@
       if (!locationState) return;
 
       const playerState = locationState.playerState;
-      // TODO(#43): get-ships-data duplicates get-ship-data; migrate this caller when one is removed.
-      const shipsData = await _ctx.api.invoke('get-ships-data');
+      const shipsData = await _ctx.api.getShipData();
       const shipData = shipsData[playerState.ship];
       const goodsData = await _ctx.api.invoke('get-goods-data');
 

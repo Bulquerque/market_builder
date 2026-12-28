@@ -77,7 +77,6 @@ contextBridge.exposeInMainWorld('api', {
       'calculate-jump-route',
       'get-game-messages',
       'get-buildable-buildings',
-      'get-ships-data',
       'get-goods-data',
       'get-trade-quote',
       'trade-goods',

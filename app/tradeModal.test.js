@@ -35,8 +35,8 @@ describe('tradeModal', () => {
     mockApi.getLocationState.mockResolvedValue({
       playerState: { name: 'Test', credits: 10000, ship: 'Freighter', cargo, companyCargo }
     });
+    mockApi.getShipData.mockResolvedValue({ Freighter: { cargoCapacity: 100 } });
     mockApi.invoke.mockImplementation(async (channel, data) => {
-      if (channel === 'get-ships-data') return { Freighter: { cargoCapacity: 100 } };
       if (channel === 'get-goods-data') return goodsData;
       if (channel === 'get-trade-quote') return quoteFor(data);
       return results[channel] ?? null;
@@ -81,6 +81,7 @@ describe('tradeModal', () => {
 
       await tradeModal.openTradeModal(createStation());
 
+      expect(mockApi.getShipData).toHaveBeenCalledTimes(1);
       expect(document.getElementById('modal-title').textContent).toBe('Trade');
       expect(document.getElementById('trade-heading').textContent).toBe('Trading at Mining Station');
       expect(document.getElementById('trade-cargo-space').textContent).toBe('5.00 / 100 tons');
@@ -96,6 +97,7 @@ describe('tradeModal', () => {
       await tradeModal.openTradeModal(createStation());
 
       expect(document.getElementById('goods-to-buy').children).toHaveLength(0);
+      expect(mockApi.getShipData).not.toHaveBeenCalled();
       expect(mockApi.invoke).not.toHaveBeenCalled();
     });
   });

@@ -433,8 +433,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   stays in `main.js` (`getCurrentGame()` / `setCurrentGame()`)
 
 - **src/eventBus.js** - Pub/sub event system
-  - **Direct listener methods**: `on(eventName, callback)`, `emit(eventName, data)`, `clear(eventName?)`,
-    `listenerCount(eventName)`. There is no `once()`
+  - **Direct listeners**: `on(eventName, callback)`. There is no `once()`
+  - `emit(eventName, data)`, `clear(eventName?)` and `listenerCount(eventName)` apply to both callbacks and subscriber objects
   - **Subscriber interface**: `subscribe(eventName, subscriber)` - object-based subscription where subscriber implements `onEventName()` methods (e.g., `onTick()` for `'tick'`)
   - Used for tick events: `eventBus.emit('tick', { ticks, delta, action, notify })`, where `ticks` is
     the cumulative game clock and `delta` is the ticks elapsed in this event (always 1 today).
