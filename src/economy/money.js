@@ -43,7 +43,9 @@ const REASONS = Object.freeze({
   // M2.4: a Retail Center sells finished goods to its world's population, the wallet paying the company; and buys
   // goods it lacks from the world's market to resell (src/economy/retail.js, D-63, D-68)
   RETAIL_SALE: 'retail_sale',
-  RETAIL_STOCK: 'retail_stock'
+  RETAIL_STOCK: 'retail_stock',
+  // M1.9: a week's interest on a company's credit line, paid to the bank (src/bank.js, D-140)
+  INTEREST: 'interest'
 });
 
 const KNOWN_REASONS = new Set(Object.values(REASONS));

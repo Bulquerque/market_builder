@@ -26,7 +26,7 @@ describe('Corporation', () => {
       expect(corporation.cashReserves).toBe(0);
       expect(corporation.dividendRate).toBe(0);
       expect(corporation.sharesIssued).toBe(0);
-      expect(corporation.loans).toEqual([]);
+      expect(corporation.getOutstandingDebt()).toBe(0);
     });
 
     test('should default isPlayerOwned to false', () => {
@@ -258,30 +258,29 @@ describe('Corporation', () => {
         expect(corporation.issueShares(1.5)).toBe(false);
       });
 
-      test('records loans and payments without moving cash (Money does that)', () => {
-        const loan = corporation.recordLoan(5000);
-
-        expect(loan).toBeTruthy();
-        expect(corporation.getBalance()).toBe(0);
-        expect(corporation.loans).toHaveLength(1);
-        expect(corporation.findLoan(loan.id)).toBe(loan);
-        expect(corporation.getOutstandingDebt()).toBe(5000);
-        expect(corporation.setLoanRepaymentRate(loan.id, 1.25)).toBe(true);
-        expect(corporation.loans[0].repaymentRate).toBe(1.25);
-        expect(corporation.applyLoanPayment(loan.id, 750)).toBe(true);
-        expect(corporation.loans[0].remainingBalance).toBe(4250);
+      test('records what it owes without moving cash (Money does that)', () => {
+        corporation.addDebt(5000);
+        corporation.reduceDebt(750);
+        expect(corporation.getOutstandingDebt()).toBe(4250);
         expect(corporation.getBalance()).toBe(0);
       });
 
-      test('refuses loans and payments that are not positive whole credits, or for unknown loans', () => {
-        expect(corporation.recordLoan(0)).toBeNull();
-        expect(corporation.recordLoan(12.5)).toBeNull();
-        const loan = corporation.recordLoan(100);
-        expect(corporation.applyLoanPayment(loan.id, -5)).toBe(false);
-        expect(corporation.applyLoanPayment(99, 5)).toBe(false);
-        expect(corporation.findLoan(99)).toBeNull();
-        expect(corporation.applyLoanPayment(loan.id, 100)).toBe(true);
-        expect(corporation.loans).toEqual([]);
+      test('refuses debt changes that are not positive whole credits, or repaying more than is owed', () => {
+        expect(() => corporation.addDebt(0)).toThrow(TypeError);
+        expect(() => corporation.addDebt(12.5)).toThrow(TypeError);
+        corporation.addDebt(100);
+        expect(() => corporation.reduceDebt(-5)).toThrow(TypeError);
+        expect(() => corporation.reduceDebt(101)).toThrow(TypeError);
+        expect(corporation.getOutstandingDebt()).toBe(100);
+      });
+
+      test('adds up the week\'s debt by day, and starts again once it is taken', () => {
+        corporation.addDebt(100);
+        corporation.countDebtDay();
+        corporation.addDebt(50);
+        corporation.countDebtDay();
+        expect(corporation.takeDebtDays()).toBe(250);
+        expect(corporation.takeDebtDays()).toBe(0);
       });
     });
 
@@ -347,6 +346,45 @@ describe('Corporation', () => {
       expect(value).toBe(16500); // 10000 + 5000 + 1000 + 500
     });
 
+    test('a world\'s finished buildings count at the pricer\'s figure (M1.9)', () => {
+      corporation.addStellarObject(1);
+      const priceBuildings = world => (world === stellarObject1 ? 1200 : 0);
+      expect(corporation.calculateTotalValue(universe, {}, undefined, priceBuildings)).toBe(11200);
+    });
+
+    // Salvaged from closed PR #46 (6b009e1)
+    test('borrowing and repaying leave net worth unchanged; interest lowers it', () => {
+      corporation.addStellarObject(1);
+      const money = giveCredits(corporation, 1000);
+      const bank = new Reserve('bank');
+      const worth = () => corporation.calculateTotalValue(universe);
+      expect(worth()).toBe(11000);
+      giveCredits(corporation, 4000, money); // the principal, as the bank would pay it
+      corporation.addDebt(4000);
+      expect(worth()).toBe(11000);
+      expect(corporation.calculateAssetValue(universe)).toBe(15000);
+      money.transfer(corporation, bank, 1500, REASONS.LOAN_REPAYMENT);
+      corporation.reduceDebt(1500);
+      expect(worth()).toBe(11000);
+      money.transfer(corporation, bank, 60, REASONS.INTEREST);
+      expect(worth()).toBe(10940);
+    });
+
+    test('net worth goes below zero when debts exceed assets', () => {
+      giveCredits(corporation, 100);
+      corporation.addDebt(500);
+      expect(corporation.calculateTotalValue(universe)).toBe(-400);
+    });
+
+    test('collateral leaves cash out, overdrawn or not (D-141)', () => {
+      corporation.addStellarObject(1);
+      giveCredits(corporation, 700);
+      expect(corporation.calculateCollateral(universe)).toBe(10000);
+      const overdrawn = new Corporation('Overdrawn Co', '', true, -250);
+      overdrawn.addStellarObject(1);
+      expect(overdrawn.calculateCollateral(universe)).toBe(10000);
+    });
+
     test('should handle missing values gracefully', () => {
       corporation.addStellarObject(999); // Non-existent object
       corporation.addShip(999); // Ship without price
@@ -400,12 +438,12 @@ describe('Corporation', () => {
       corporation.setDividendRate(4.5);
       corporation.issueShares(100);
       giveCredits(corporation, 1000); // the loan's principal, as the bank would pay it
-      corporation.recordLoan(1000);
+      corporation.addDebt(1000);
 
       const state = corporation.getCompanyManagementState(universe);
       expect(state.name).toBe('Test Corp');
       expect(state.description).toBe('A test corporation');
-      expect(state.value).toBeGreaterThan(0);
+      expect(state.value).toBe(30000); // 25000 world + 6000 cash - 1000 owed
       expect(state.totalCashReserves).toBe(6000);
       expect(state.dividendRate).toBe(4.5);
       expect(state.sharesIssued).toBe(100);
@@ -414,10 +452,6 @@ describe('Corporation', () => {
         { id: 1, name: 'Farm World', className: 'Planet', location: 2, locationName: 'Alpha System', value: 25000 }
       ]);
       expect(state.ships).toEqual(['Freighter']);
-      expect(state.loans).toHaveLength(1);
-
-      state.loans[0].remainingBalance = 0;
-      expect(corporation.loans[0].remainingBalance).toBe(1000);
     });
   });
 });

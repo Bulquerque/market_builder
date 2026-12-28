@@ -16,6 +16,7 @@ const { applyStartingPackage } = require('./startingPackage');
 const { createGameMoney, assertGameMoney, getMoneyHolders, auditMoney } = require('./economy/gameMoney');
 const { openBooks } = require('./economy/openBooks');
 const { createStockPricer } = require('./economy/companyStock');
+const { createBuildingPricer } = require('./companyValue');
 
 const logger = createLogger('Game');
 
@@ -740,7 +741,8 @@ class Game {
     let corporationValue = 0;
     if (player.corporation && typeof player.corporation.calculateTotalValue === 'function') {
       // TODO: Add ship values when available
-      corporationValue = player.corporation.calculateTotalValue(this.getUniverse(), {}, this.getStockPricer());
+      corporationValue = player.corporation.calculateTotalValue(this.getUniverse(), {}, this.getStockPricer(),
+        createBuildingPricer(this));
     }
 
     return {

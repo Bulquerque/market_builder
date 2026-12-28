@@ -7,7 +7,7 @@
  */
 
 /**
- * Days in a week. Weekly events (the summary, interest from M1.7) fall at the end of every seventh day.
+ * Days in a week. Weekly events (the summary, interest) fall at the end of every seventh day.
  * @type {number}
  */
 const DAYS_PER_WEEK = 7;

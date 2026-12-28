@@ -2,9 +2,7 @@ const { Money, REASONS } = require('./money');
 const { Reserve } = require('./reserve');
 const {
   createConstructionPayment,
-  transferToCompany,
-  takeCompanyLoan,
-  repayCompanyLoan
+  transferToCompany
 } = require('./companyFinance');
 const { Corporation } = require('../corporation');
 const { Trader } = require('../trader');
@@ -49,49 +47,6 @@ describe('transferToCompany', () => {
     expect(transferToCompany(money, player, company, 101))
       .toEqual({ success: false, reason: 'insufficient_credits', vars: { available: 100 } });
     expect(company.getBalance()).toBe(0);
-  });
-});
-
-describe('company loans', () => {
-  test("a loan comes out of the bank's reserves and is recorded on the company", () => {
-    const { money, company, bank, all } = setup({ bank: 10000 });
-    const result = takeCompanyLoan(money, bank, company, 4000);
-
-    expect(result.success).toBe(true);
-    expect(result.loan).toEqual(expect.objectContaining({ principal: 4000, remainingBalance: 4000 }));
-    expect(company.getBalance()).toBe(4000);
-    expect(bank.getBalance()).toBe(6000);
-    expect(money.audit({ all }).balanced).toBe(true);
-  });
-
-  test('total lending is capped by the bank reserves', () => {
-    const { money, company, bank } = setup({ bank: 1000 });
-    expect(takeCompanyLoan(money, bank, company, 1001))
-      .toEqual({ success: false, reason: 'bank_reserves_short', vars: { available: 1000 } });
-    expect(company.loans).toEqual([]);
-    expect(takeCompanyLoan(money, bank, company, 2.5).reason).toBe('invalid_amount');
-  });
-
-  test("a repayment goes back to the bank out of the company's cash", () => {
-    const { money, company, bank, all } = setup({ bank: 10000 });
-    const { loan } = takeCompanyLoan(money, bank, company, 4000);
-
-    expect(repayCompanyLoan(money, bank, company, loan.id, 1500)).toEqual({ success: true });
-    expect(company.getBalance()).toBe(2500);
-    expect(bank.getBalance()).toBe(7500);
-    expect(company.findLoan(loan.id).remainingBalance).toBe(2500);
-    expect(money.audit({ all }).balanced).toBe(true);
-  });
-
-  test('a repayment is refused for an unknown loan, a bad amount, or more cash than the company has', () => {
-    const { money, company, bank } = setup({ bank: 10000 });
-    const { loan } = takeCompanyLoan(money, bank, company, 100);
-
-    expect(repayCompanyLoan(money, bank, company, 99, 10).reason).toBe('unknown_loan');
-    expect(repayCompanyLoan(money, bank, company, loan.id, 0).reason).toBe('invalid_amount');
-    expect(repayCompanyLoan(money, bank, company, loan.id, 101))
-      .toEqual({ success: false, reason: 'insufficient_cash', vars: { available: 100 } });
-    expect(company.findLoan(loan.id).remainingBalance).toBe(100);
   });
 });
 

@@ -20,7 +20,7 @@ const {
   giveCredits
 } = require('./testFixtures');
 const { REASONS } = require('./economy/money');
-const { takeCompanyLoan } = require('./economy/companyFinance');
+const { borrow } = require('./bank');
 
 /**
  * Build an initialized game on the shared real-object fixture.
@@ -92,7 +92,9 @@ describe('persistence', () => {
 
       const corporation = player.corporation;
       giveCredits(corporation, 5000, game.getMoney());
-      expect(takeCompanyLoan(game.getMoney(), game.getBank(), corporation, 1500).success).toBe(true);
+      expect(borrow(game, corporation, 1500).success).toBe(true);
+      game.advanceTicks(10, 'test');
+      expect(corporation.debtDays).toBe(1500);
 
       const npc = game.getNPCs()[0];
       npc.moveTo(1);
@@ -117,6 +119,26 @@ describe('persistence', () => {
       expect(loaded.getGalaxy().getBalance()).toBe(game.getGalaxy().getBalance());
       expect(loaded.findStellarObject(1).getBalance()).toBe(world.getBalance());
       expect(loaded.auditMoney()).toEqual(expect.objectContaining({ balanced: true }));
+    });
+
+    test('loans in a save from before M1.9 become the credit line\'s debt', () => {
+      const game = createSavedGameFixture();
+      const saveData = JSON.parse(JSON.stringify(getSaveData(game)));
+      const saved = saveData.corporations[0];
+      delete saved.debt;
+      delete saved.debtDays;
+      saved.nextLoanId = 3;
+      saved.loans = [
+        { id: 1, principal: 5000, remainingBalance: 4000, interestRate: 5, repaymentRate: 2 },
+        { id: 2, principal: 300, remainingBalance: 300, interestRate: 4, repaymentRate: 0 }
+      ];
+
+      const company = loadGame(saveData).getCorporations()[0];
+
+      expect(company.getOutstandingDebt()).toBe(4300);
+      expect(company.debtDays).toBe(0);
+      expect(company).not.toHaveProperty('loans');
+      expect(company).not.toHaveProperty('nextLoanId');
     });
 
     test('an overdraft survives a save and load (signed company cash)', () => {

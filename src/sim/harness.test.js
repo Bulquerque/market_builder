@@ -21,6 +21,15 @@ describe('balance harness (M1.6)', () => {
     ]);
   });
 
+  test('a company that borrows pays interest, and the run still passes every check (M1.9)', () => {
+    const result = runSimulation({ days: 21, galaxy: 'small', borrow: 10000 });
+    expect(result.failures).toEqual([]);
+    const [credit] = result.summary.credit;
+    expect(credit.debt).toBe(10000);
+    expect(credit.interest).toBeGreaterThan(0);
+    expect(() => runSimulation({ days: 1, galaxy: 'small', borrow: 10000000 })).toThrow(/Can't borrow 10000000: credit_limit \(\d+ available\)/);
+  });
+
   test('the same seed gives the same run on a generated galaxy, and another seed a different galaxy', () => {
     const first = runSimulation({ days: 3, seed: 7 });
     const again = runSimulation({ days: 3, seed: 7 });

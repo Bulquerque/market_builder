@@ -21,9 +21,10 @@ const USAGE = `Usage: npm run simulate -- [options]
                        class; repeat for more
   --hold good[@Class]  the company holds this good's output (stores it, up to storage) on the home world or
                        the --world of that class (M2.2); repeat for more
+  --borrow N           credits the company borrows from the bank before day 1, before its builds are paid (M1.9)
   --set block.key=V    override a game_internals.json value (V read as JSON, else text); repeat for more
   --chains             run the chain matrix instead of one scenario (M2.7): each chain's cost, gain and payback
-                       against building nothing; can't be combined with --world, --build or --hold
+                       against building nothing; can't be combined with --world, --build, --hold or --borrow
   --chain name         run only this chain of the matrix; repeat for more (implies --chains)
   --json               print the result as JSON instead of the report
   --help               show this
@@ -138,6 +139,7 @@ function parseCommandLine(argv) {
       world: { type: 'string', multiple: true },
       build: { type: 'string', multiple: true },
       hold: { type: 'string', multiple: true },
+      borrow: { type: 'string' },
       set: { type: 'string', multiple: true },
       chains: { type: 'boolean' },
       chain: { type: 'string', multiple: true },
@@ -150,16 +152,18 @@ function parseCommandLine(argv) {
   const days = parseWhole(values.days, 'days');
   const seed = parseWhole(values.seed, 'seed');
   const galaxy = parseGalaxy(values.galaxy);
+  const borrow = parseWhole(values.borrow, 'borrow');
   if (days !== undefined) options.days = days;
   if (seed !== undefined) options.seed = seed;
   if (galaxy !== undefined) options.galaxy = galaxy;
+  if (borrow !== undefined) options.borrow = borrow;
   options.worlds = values.world || [];
   options.builds = (values.build || []).map(parseBuild);
   options.holds = (values.hold || []).map(parseHold);
   options.overrides = Object.fromEntries((values.set || []).map(parseOverride));
   const matrix = values.chains || values.chain ? (values.chain || []) : null;
-  if (matrix && (values.world || values.build || values.hold)) {
-    throw new Error('--chains sets its own worlds and buildings; leave out --world, --build and --hold');
+  if (matrix && (values.world || values.build || values.hold || values.borrow)) {
+    throw new Error('--chains sets its own worlds and buildings; leave out --world, --build, --hold and --borrow');
   }
   return { help: Boolean(values.help), json: Boolean(values.json), chains: matrix, options };
 }

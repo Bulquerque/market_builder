@@ -43,6 +43,8 @@ The backend game logic runs in Electron's main process. Module-level detail for 
   construction and market stock. Grows and builds on every tick, and runs its economy once a day
 - **market.js** - `Market`: stocks markets at game start and carries out trades
 - **pricing.js** - Every price in the game, as pure functions. See [Dynamic Pricing System](docs/DYNAMIC_PRICING.md)
+- **bank.js** - Company credit lines: limits, ratings, borrowing, repaying and weekly interest
+- **companyValue.js** - What a company's buildings are worth, and what the bank lends against
 - **economy/** - Closed money (`money.js` is the only code that changes a balance), world wallets, company
   finance, and the daily economy: production, upkeep, what populations consume, drift and recirculation.
   Tuning in `data/game_internals.json`, explained in [Tuning the Game](docs/TUNING.md)
@@ -449,4 +451,6 @@ These numbers live in `data/game_internals.json`; see [Tuning the Game](docs/TUN
 
 The game features a dynamic pricing system that adjusts buy and sell prices based on supply and demand factors. Each trade happens at the current price, and the price moves afterwards, so splitting a big order into several trades costs more. A market trades at most 10% of its ideal stock per transaction. You can trade while landed on or docked at any world with a market. For detailed information about how market prices are calculated, see [Dynamic Pricing System](docs/DYNAMIC_PRICING.md).
 
-Money is closed: every credit comes from somewhere and goes somewhere. You trade with each world's own wallet, so a world that has spent its money pays less for goods and eventually stops buying. Construction pays the world it's built on, and goods its market can't supply are imported from the wider galaxy at a premium. Loans come out of the bank's reserves. You can move your own credits into your company from its Finance tab.
+Money is closed: every credit comes from somewhere and goes somewhere. You trade with each world's own wallet, so a world that has spent its money pays less for goods and eventually stops buying. Construction pays the world it's built on, and goods its market can't supply are imported from the wider galaxy at a premium. You can move your own credits into your company from its Finance tab.
+
+Your company has a credit line with the bank, on the company window's Credit tab, and you can borrow or repay from anywhere. The bank lends up to half of what your worlds, their buildings and your stock are worth; cash doesn't count. Interest is taken at the end of each week, from 1% to 3.5% of what you owed, rising with how much you owe against what you own.

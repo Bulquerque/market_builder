@@ -1,6 +1,6 @@
 /**
- * Company money movements built on `money.js`: paying for construction, the player investing in a company,
- * and loans drawn from and repaid to the bank. Each function moves money only through `money.transfer()`
+ * Company money movements built on `money.js`: paying for construction and the player investing in a company
+ * (borrowing is in src/bank.js). Each function moves money only through `money.transfer()`
  * and checks everything before the first transfer, so a refusal never leaves a payment half made.
  *
  * Results carry a reason code and values, not text; `Game` turns them into localized messages.
@@ -92,59 +92,8 @@ function transferToCompany(money, player, company, amount) {
   return { success: true, vars: { amount } };
 }
 
-/**
- * Lend a company money out of the bank's reserves. Total lending is capped by those reserves.
- * @param {Object} money - The game's `Money`.
- * @param {Object} bank - The bank reserve.
- * @param {Object} company - The borrowing company.
- * @param {*} amount - Principal, a positive whole number.
- * @returns {{success: boolean, loan?: Object, reason?: string, vars?: Object}} `invalid_amount` or
- *   `bank_reserves_short` (vars: `{ available }`) when refused.
- * @example
- * const { loan } = takeCompanyLoan(money, bank, company, 5000);
- */
-function takeCompanyLoan(money, bank, company, amount) {
-  if (!isWholeCredits(amount)) {
-    return { success: false, reason: 'invalid_amount', vars: {} };
-  }
-  if (!money.canPay(bank, amount)) {
-    return { success: false, reason: 'bank_reserves_short', vars: { available: bank.getBalance() } };
-  }
-  const loan = company.recordLoan(amount);
-  money.transfer(bank, company, amount, REASONS.LOAN_DRAWN);
-  return { success: true, loan };
-}
-
-/**
- * Repay part of a company's loan to the bank, out of the company's cash.
- * @param {Object} money - The game's `Money`.
- * @param {Object} bank - The bank reserve.
- * @param {Object} company - The paying company.
- * @param {number} loanId - Loan identifier.
- * @param {*} amount - Credits, a positive whole number.
- * @returns {{success: boolean, reason?: string, vars?: Object}} `unknown_loan`, `invalid_amount` or
- *   `insufficient_cash` (vars: `{ available }`) when refused, checked in that order.
- * @example
- * repayCompanyLoan(money, bank, company, 1, 500);
- */
-function repayCompanyLoan(money, bank, company, loanId, amount) {
-  if (!company.findLoan(loanId)) {
-    return { success: false, reason: 'unknown_loan', vars: {} };
-  }
-  if (!isWholeCredits(amount)) {
-    return { success: false, reason: 'invalid_amount', vars: {} };
-  }
-  const result = money.transfer(company, bank, amount, REASONS.LOAN_REPAYMENT);
-  if (!result.success) {
-    return { success: false, reason: 'insufficient_cash', vars: { available: result.available } };
-  }
-  company.applyLoanPayment(loanId, amount);
-  return { success: true };
-}
-
 module.exports = {
   createConstructionPayment,
-  transferToCompany,
-  takeCompanyLoan,
-  repayCompanyLoan
+  isWholeCredits,
+  transferToCompany
 };

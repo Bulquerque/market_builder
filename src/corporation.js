@@ -14,6 +14,12 @@ const INDEPENDENT_OWNER = 'Independent';
 const NO_STOCK_PRICE = () => 0;
 
 /**
+ * Default building pricer: values a world's buildings at 0.
+ * @returns {number} 0.
+ */
+const NO_BUILDING_PRICE = () => 0;
+
+/**
  * Represents a Corporation in Universe Market Builder.
  * Corporations own assets (stellar objects, ships, goods held at their worlds) and track their total value.
  */
@@ -36,8 +42,8 @@ class Corporation {
     this.cashReserves = Corporation.normalizeCashReserves(cashReserves);
     this.dividendRate = 0;
     this.sharesIssued = 0;
-    this.loans = [];
-    this.nextLoanId = 1;
+    this.debt = 0; // Owed to the bank on the company's credit line (M1.9, src/bank.js)
+    this.debtDays = 0; // Debt at the end of each day this week, added up, for the week's interest
     this.homeWorldId = null; // Stellar object id of the company's home world, set by the starting package
     // Cash factories keep back from buying inputs (M2.3, D-110); null means the tuning default
     this.factoryCashReserve = null;
@@ -395,136 +401,67 @@ class Corporation {
   }
 
   /**
-   * Get the total outstanding debt across all loans.
-   * @returns {number} Total remaining loan balance.
+   * What the company owes the bank on its credit line (M1.9). Overdrawn cash is not counted here.
+   * @returns {number} Whole credits.
+   * @example
+   * company.getOutstandingDebt(); // 15000
    */
   getOutstandingDebt() {
-    return this.loans.reduce((sum, loan) => sum + (loan.remainingBalance || 0), 0);
+    return this.debt;
   }
 
   /**
-   * Get the credit rating from total outstanding debt.
-   * @returns {string} Credit rating label.
-   */
-  getCreditRating() {
-    const debt = this.getOutstandingDebt();
-    if (debt <= 0) {
-      return 'AAA';
-    }
-    if (debt <= 50000) {
-      return 'AA';
-    }
-    if (debt <= 150000) {
-      return 'A';
-    }
-    if (debt <= 300000) {
-      return 'BBB';
-    }
-    return 'BB';
-  }
-
-  /**
-   * Get the current interest rate based on debt-driven credit rating.
-   * @returns {number} Interest rate as a percentage.
-   */
-  getInterestRate() {
-    const rating = this.getCreditRating();
-    const interestRateByRating = {
-      AAA: 4.0,
-      AA: 5.0,
-      A: 6.0,
-      BBB: 8.0,
-      BB: 10.0
-    };
-    return interestRateByRating[rating] || 10.0;
-  }
-
-  /**
-   * Record a new loan. The principal itself moves from the bank through `money.transfer()`; see
-   * `takeCompanyLoan()` in `src/economy/companyFinance.js`, the only caller.
-   * Interest rate is fixed at loan origination using the corporation's
-   * current credit profile at the time the loan is created.
-   * @param {number} amount - Principal, positive whole credits.
-   * @returns {Object|null} Created loan object, or null when invalid.
+   * Add to what the company owes. The credits themselves move through `money.transfer()`; `borrow()` in src/bank.js
+   * is the only caller.
+   * @param {number} amount - Positive whole credits.
+   * @returns {void}
+   * @throws {TypeError} For any other amount.
    * @example
-   * const loan = company.recordLoan(5000);
+   * company.addDebt(5000);
    */
-  recordLoan(amount) {
+  addDebt(amount) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
-      return null;
+      throw new TypeError(`Debt changes by positive whole credits, got ${amount}`);
     }
-
-    const interestRate = this.getInterestRate();
-    const loan = {
-      id: this.nextLoanId,
-      principal: amount,
-      remainingBalance: amount,
-      interestRate,
-      repaymentRate: 0
-    };
-    this.nextLoanId += 1;
-    this.loans.push(loan);
-    return loan;
+    this.debt += amount;
   }
 
   /**
-   * Find an outstanding loan.
-   * @param {number} loanId - Loan identifier.
-   * @returns {Object|null} The loan, or null.
+   * Take a repayment off what the company owes. The credits themselves move through `money.transfer()`; `repay()` in
+   * src/bank.js is the only caller, and never pays more than is owed.
+   * @param {number} amount - Positive whole credits, at most the debt.
+   * @returns {void}
+   * @throws {TypeError} For any other amount.
    * @example
-   * const loan = company.findLoan(1);
+   * company.reduceDebt(500);
    */
-  findLoan(loanId) {
-    return this.loans.find(entry => entry.id === loanId) || null;
+  reduceDebt(amount) {
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount > this.debt) {
+      throw new TypeError(`A repayment is positive whole credits up to the ${this.debt} owed, got ${amount}`);
+    }
+    this.debt -= amount;
   }
 
   /**
-   * Apply a payment to an outstanding loan. The cash itself moves to the bank through `money.transfer()`;
-   * see `repayCompanyLoan()` in `src/economy/companyFinance.js`, the only caller.
-   * TODO(M1.7): cap an overpayment at what is owed (salvaged fix); today the whole amount is applied.
-   * @param {number} loanId - Loan identifier.
-   * @param {number} amount - Positive whole credits paid.
-   * @returns {boolean} True when applied, false for an unknown loan or invalid amount.
+   * Count today's debt toward the week's interest, which is charged on the week's average (src/bank.js).
+   * @returns {void}
    * @example
-   * company.applyLoanPayment(1, 500);
+   * company.countDebtDay();
    */
-  applyLoanPayment(loanId, amount) {
-    if (!Number.isSafeInteger(amount) || amount <= 0) {
-      return false;
-    }
-
-    const loan = this.findLoan(loanId);
-    if (!loan) {
-      return false;
-    }
-
-    loan.remainingBalance = Math.max(0, loan.remainingBalance - amount);
-
-    if (loan.remainingBalance === 0) {
-      this.loans = this.loans.filter(entry => entry.id !== loanId);
-    }
-
-    return true;
+  countDebtDay() {
+    this.debtDays += this.debt;
   }
 
   /**
-   * Set the recurring repayment rate for an outstanding loan.
-   * @param {number} loanId - Loan identifier.
-   * @param {number} repaymentRate - Repayment rate percentage.
-   * @returns {boolean} True when updated, false otherwise.
+   * Take the week's count of debt, starting the next week from 0.
+   * @returns {number} Credits owed at the end of each day since the last call, added up.
+   * @example
+   * const averageDebt = company.takeDebtDays() / 7;
    */
-  setLoanRepaymentRate(loanId, repaymentRate) {
-    if (typeof repaymentRate !== 'number' || !Number.isFinite(repaymentRate) || repaymentRate < 0) {
-      return false;
-    }
-
-    const loan = this.loans.find(entry => entry.id === loanId);
-    if (!loan) {
-      return false;
-    }
-
-    loan.repaymentRate = repaymentRate;
-    return true;
+  takeDebtDays() {
+    const total = this.debtDays;
+    this.debtDays = 0;
+    return total;
   }
 
   /**
@@ -533,15 +470,17 @@ class Corporation {
    * @param {Object} [shipValues={}] - Optional ship valuation map.
    * @param {Function} [priceStock] - `(worldId, goodName) => credits` per unit of stock held at a world;
    *   `createStockPricer()` in src/economy/companyStock.js. Stock counts as 0 without it.
+   * @param {Function} [priceBuildings] - `(world) => credits` for a world's finished buildings; see
+   *   `calculateAssetValue()`.
    * @returns {Object} Company management state.
    * @example
-   * corporation.getCompanyManagementState(universe, {}, createStockPricer(universe, goodsData, internals));
+   * corporation.getCompanyManagementState(universe, {}, game.getStockPricer(), createBuildingPricer(game));
    */
-  getCompanyManagementState(universe, shipValues = {}, priceStock = NO_STOCK_PRICE) {
+  getCompanyManagementState(universe, shipValues = {}, priceStock = NO_STOCK_PRICE, priceBuildings = NO_BUILDING_PRICE) {
     let value = 0;
     let ownedStellarObjects = [];
     if (universe && Array.isArray(universe.stellarObjects)) {
-      value = this.calculateTotalValue(universe, shipValues, priceStock);
+      value = this.calculateTotalValue(universe, shipValues, priceStock, priceBuildings);
       const stellarObjectById = new Map(universe.stellarObjects.map(stellarObject => [stellarObject.id, stellarObject]));
       const systemById = new Map(
         Array.isArray(universe.systems)
@@ -572,34 +511,62 @@ class Corporation {
       totalCashReserves: this.getTotalCashReserves(),
       dividendRate: this.dividendRate || 0,
       sharesIssued: this.sharesIssued || 0,
-      creditRating: this.getCreditRating(),
-      interestRate: this.getInterestRate(),
       outstandingDebt: this.getOutstandingDebt(),
       ownedStellarObjects,
-      ships: Array.isArray(this.ships) ? [...this.ships] : [],
-      loans: Array.isArray(this.loans) ? this.loans.map(loan => ({ ...loan })) : []
+      ships: Array.isArray(this.ships) ? [...this.ships] : []
     };
   }
 
   /**
-   * Calculates the total value of all corporation assets
+   * What the company is worth: everything it owns less what it owes the bank, so borrowing leaves it unchanged.
+   * Negative when debts exceed assets.
+   * @param {Universe} universe - The universe object to get stellar object values
+   * @param {Object} shipValues - Object mapping ship types/IDs to values
+   * @param {Function} [priceStock] - See `calculateAssetValue()`.
+   * @param {Function} [priceBuildings] - See `calculateAssetValue()`.
+   * @returns {number} Net worth.
+   * @example
+   * company.calculateTotalValue(universe, {}, game.getStockPricer(), createBuildingPricer(game));
+   */
+  calculateTotalValue(universe, shipValues = {}, priceStock = NO_STOCK_PRICE, priceBuildings = NO_BUILDING_PRICE) {
+    return this.calculateAssetValue(universe, shipValues, priceStock, priceBuildings) - this.getOutstandingDebt();
+  }
+
+  /**
+   * What the bank lends against: every asset but cash, which borrowing would otherwise inflate (D-141).
+   * @param {Universe} universe - The universe object to get stellar object values
+   * @param {Object} shipValues - Object mapping ship types/IDs to values
+   * @param {Function} [priceStock] - See `calculateAssetValue()`.
+   * @param {Function} [priceBuildings] - See `calculateAssetValue()`.
+   * @returns {number} Collateral value.
+   * @example
+   * company.calculateCollateral(universe, {}, game.getStockPricer(), createBuildingPricer(game));
+   */
+  calculateCollateral(universe, shipValues = {}, priceStock = NO_STOCK_PRICE, priceBuildings = NO_BUILDING_PRICE) {
+    return this.calculateAssetValue(universe, shipValues, priceStock, priceBuildings) - this.getTotalCashReserves();
+  }
+
+  /**
+   * Everything the company owns, before debt: worlds, their finished buildings, ships, stock and cash.
    * @param {Universe} universe - The universe object to get stellar object values
    * @param {Object} shipValues - Object mapping ship types/IDs to values
    * @param {Function} [priceStock] - `(worldId, goodName) => credits` per unit of stock held at a world
    *   (M2.2: the world's market price; `createStockPricer()` in src/economy/companyStock.js). Stock counts
    *   as 0 without it.
+   * @param {Function} [priceBuildings] - `(world) => credits` for a world's finished buildings (M1.9: what they cost
+   *   to build at base prices; `createBuildingPricer()` in src/companyValue.js). They count as 0 without it.
    * @returns {number} Total value of all assets
    * @example
-   * company.calculateTotalValue(universe, {}, createStockPricer(universe, goodsData, internals));
+   * company.calculateAssetValue(universe, {}, game.getStockPricer(), createBuildingPricer(game));
    */
-  calculateTotalValue(universe, shipValues = {}, priceStock = NO_STOCK_PRICE) {
+  calculateAssetValue(universe, shipValues = {}, priceStock = NO_STOCK_PRICE, priceBuildings = NO_BUILDING_PRICE) {
     let totalValue = 0;
 
     // Add value of stellar objects
     this.stellarObjects.forEach(objId => {
       const stellarObject = universe.stellarObjects.find(obj => obj.id === objId);
-      if (stellarObject && stellarObject.value) {
-        totalValue += stellarObject.value;
+      if (stellarObject) {
+        totalValue += (stellarObject.value || 0) + (priceBuildings(stellarObject) || 0);
       }
     });
 
@@ -640,9 +607,7 @@ class Corporation {
       totalCashReserves: this.getTotalCashReserves(),
       dividendRate: this.dividendRate,
       sharesIssued: this.sharesIssued,
-      loans: this.loans.map(loan => ({ ...loan })),
-      creditRating: this.getCreditRating(),
-      interestRate: this.getInterestRate()
+      outstandingDebt: this.getOutstandingDebt()
     };
   }
 
@@ -657,14 +622,20 @@ class Corporation {
   }
 
   /**
-   * Rebuild a corporation from saved data, restoring every saved field.
+   * Rebuild a corporation from saved data, restoring every saved field. Saves from before M1.9 hold a list of loans,
+   * which become the credit line's debt.
    * @param {Object} data - Data from `toJSON()`.
    * @returns {Corporation} Restored corporation.
    * @example
    * const corporation = Corporation.fromJSON(saveData.corporations[0]);
    */
   static fromJSON(data) {
-    return restoreFields(new Corporation(data.name, data.description, data.isPlayerOwned), data);
+    const corporation = restoreFields(new Corporation(data.name, data.description, data.isPlayerOwned), data,
+      { exclude: ['loans', 'nextLoanId'] });
+    if (Array.isArray(data.loans)) {
+      corporation.debt += data.loans.reduce((sum, loan) => sum + (loan.remainingBalance || 0), 0);
+    }
+    return corporation;
   }
 }
 

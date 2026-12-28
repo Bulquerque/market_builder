@@ -62,6 +62,7 @@ function describeOptions(options) {
     `extra worlds ${worlds.length > 0 ? worlds.join(', ') : 'none'}`,
     `builds ${builds.length > 0 ? builds.join(', ') : 'none'}`,
     `holds ${holds.length > 0 ? holds.join(', ') : 'none'}`,
+    ...(options.borrow ? [`borrow ${options.borrow}`] : []),
     `overrides ${overrides.length > 0 ? overrides.join(', ') : 'none'}`
   ].join(' | ');
 }
@@ -134,6 +135,13 @@ function formatReport(result) {
     lines.push(...table(['company', 'world', 'stored', 'goods'], stockRows));
   } else {
     lines.push('  none');
+  }
+  const creditRows = (summary.credit || []).map((row) => [row.company, row.debt, row.limit, row.rating,
+    `${(row.weeklyRate * 100).toFixed(2)}%`, row.interest]);
+  if (creditRows.length > 0) {
+    lines.push('', 'Credit at the end (M1.9; interest is not in the nets above)');
+    lines.push(...table(['company', 'owed', 'limit', 'rating', 'weekly rate', 'interest paid'], creditRows)
+      .map((line) => `  ${line}`));
   }
   return `${lines.join('\n')}\n`;
 }

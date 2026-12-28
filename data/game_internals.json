@@ -161,5 +161,20 @@
     },
     "salesShare": 0.25,
     "worldDailyCapShare": 0.02
+  },
+  "credit": {
+    "comment": {
+      "_block": "The bank's lending (src/bank.js, M1.9; D-140 to D-143). Each company has one credit line and pays interest at the end of each week on its average debt over the week. The bank keeps the interest. What it can lend in all is money.bankReserves. See docs/TUNING.md.",
+      "limitShare": "Fraction of a company's collateral it may owe, 0 or more. Collateral is its worlds, their finished buildings at build cost and its stock, never cash (D-141). At 0.5 a new company (one Farm World, about 49,000) can borrow about 24,600, more than twice its starting cash. Range 0.25-0.75. Lower makes growth wait for profits; higher lets one bad build leave more debt than a company can earn back.",
+      "tiers": "What a debt costs, as a list from the safest to the riskiest. rating: the name players see. maxLeverage: the most debt / collateral the tier covers, rising from one tier to the next; null for the last, which takes everything above, reached when collateral falls after borrowing. weeklyRate: the week's interest as a fraction of the debt, 0 or more; 0.0225 on 15,000 owed is about 338 a week, 48 a day. A tier applies to the whole debt, not just the part above the last one. Range for weeklyRate 0.005-0.05: a good chain earns 10-20% of its cost a week, so rates far below that make borrowing an easy choice and rates near it make it a trap."
+    },
+    "limitShare": 0.5,
+    "tiers": [
+      { "rating": "AAA", "maxLeverage": 0.1, "weeklyRate": 0.01 },
+      { "rating": "AA", "maxLeverage": 0.2, "weeklyRate": 0.015 },
+      { "rating": "A", "maxLeverage": 0.35, "weeklyRate": 0.0225 },
+      { "rating": "BBB", "maxLeverage": 0.5, "weeklyRate": 0.03 },
+      { "rating": "CCC", "maxLeverage": null, "weeklyRate": 0.035 }
+    ]
   }
 }

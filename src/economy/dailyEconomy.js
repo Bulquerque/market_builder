@@ -3,14 +3,16 @@
  * - `runWorldsStep`: every world's `runDay()` (production and sales, upkeep, consumption, drift)
  * - `runMoneyGrowthStep`: new money for the worlds that sold production today (`moneyGrowth.js`, D-54)
  * - `runRecirculationStep`: the galaxy's gap to its target, to or from world wallets (`recirculation.js`)
+ * - `runInterestStep`: the week's interest on company credit lines (`src/bank.js`, M1.9)
  *
  * Each step takes the daily cycle's context `{ game, day, report, tuning }` and adds what happened to the
  * report: `report.worlds` (summaries of company-owned worlds), `report.player` (the player's companies'
- * totals, shown as one console line a day, D-52), `report.growth` and `report.recirculation`.
+ * totals, shown as one console line a day, D-52), `report.growth`, `report.recirculation` and `report.interest`.
  */
 
 const { runRecirculation } = require('./recirculation');
 const { runMoneyGrowth } = require('./moneyGrowth');
+const { runInterest } = require('../bank');
 
 /**
  * Run every world's day and record the totals for the player's companies.
@@ -89,8 +91,27 @@ function runRecirculationStep({ game, report }) {
   });
 }
 
+/**
+ * Count the day's debt and, when the week ends, take each company's interest. Runs after the worlds step, so a
+ * week's last sales are in the cash that pays it.
+ * @param {Object} context - Daily cycle context.
+ * @param {Object} context.game - The game.
+ * @param {Object} context.report - The day's report, read from (`weekEnded`) and added to: `interest`, one entry per
+ *   company that paid, `isPlayer` marking the player's own.
+ * @returns {void}
+ * @example
+ * runInterestStep({ game, day: 7, report, tuning });
+ */
+function runInterestStep({ game, report }) {
+  const playerNames = new Set((game.getPlayer()?.getOwnedCorporations?.(game.getCorporations()) || [])
+    .map(company => company.name));
+  report.interest = runInterest(game, report.weekEnded)
+    .map(entry => ({ ...entry, isPlayer: playerNames.has(entry.companyName) }));
+}
+
 module.exports = {
   runWorldsStep,
   runMoneyGrowthStep,
-  runRecirculationStep
+  runRecirculationStep,
+  runInterestStep
 };

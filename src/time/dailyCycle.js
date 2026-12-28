@@ -11,7 +11,7 @@
  * money do it through `src/economy/money.js`, so `game.auditMoney()` stays balanced.
  */
 const { getCalendarTuning, weekOfDay, dayOfWeek, isLastDayOfWeek } = require('./calendar');
-const { runWorldsStep, runMoneyGrowthStep, runRecirculationStep } = require('../economy/dailyEconomy');
+const { runWorldsStep, runMoneyGrowthStep, runRecirculationStep, runInterestStep } = require('../economy/dailyEconomy');
 
 /**
  * The daily steps, in the order they run. Empty steps are placeholders for the milestones named in the
@@ -25,8 +25,8 @@ const DAILY_STEPS = Object.freeze([
   { name: 'growth', run: runMoneyGrowthStep },
   // The galaxy's gap to its target, to or from world wallets (M1.4, D-53).
   { name: 'recirculation', run: runRecirculationStep },
-  // M1.9: weekly interest on bank loans.
-  { name: 'interest', run: () => {} },
+  // Weekly interest on company credit lines (M1.9, src/bank.js).
+  { name: 'interest', run: runInterestStep },
   // M3.2: solvency checks and seizure.
   { name: 'solvency', run: () => {} },
   // M4.1: rival companies decide and place orders.
@@ -43,7 +43,7 @@ const DAILY_STEPS = Object.freeze([
  * @param {number} day - 1-based day that just ended.
  * @param {ReadonlyArray<{name: string, run: Function}>} [steps=DAILY_STEPS] - Steps to run, in order.
  * @returns {{day: number, dayOfWeek: number, week: number, weekEnded: boolean, events: Object[]}} The day's
- *   report, plus whatever the steps add (`worlds`, `player`, `growth`, `recirculation`; see
+ *   report, plus whatever the steps add (`worlds`, `player`, `growth`, `recirculation`, `interest`; see
  *   `src/economy/dailyEconomy.js`).
  * @example
  * const report = runDailyCycle(game, 3);

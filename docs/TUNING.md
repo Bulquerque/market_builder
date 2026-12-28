@@ -65,11 +65,31 @@ the amounts a new game starts with, besides the player's `starting_credits` and 
 
 | Key | Default | Units | Range | What changing it does |
 |---|---|---|---|---|
-| `bankReserves` | 500000 | credits | 250000-1000000 | What the bank holds, which caps all lending: no loan can be bigger than the reserves. Too low and companies can't borrow to grow; too high and credit never runs short. |
+| `bankReserves` | 500000 | credits | 250000-1000000 | What the bank holds, which caps all lending (each company also has its own limit, see [Credit](#credit-credit)). Interest adds to it. Too low and companies can't borrow to grow; too high and credit never runs short. |
 | `galaxyReserves` | 5000000 | credits | 2000000-10000000 | The wider galaxy's money. Construction imports are paid into it now; later it pays for market drift, so it must not run dry. |
 | `walletPerDemandScale` | 8000 | credits per point of demand scale | 4000-16000 | A world's healthy wallet is this × max(0, log10(population) − 4): about 52,000 on a Farm World, 1,500 on a Trading Post. Each world starts there. Lower means worlds run out of money to buy goods sooner. |
 | `walletFullPriceShare` | 0.5 | fraction of the healthy wallet | 0.25-1 | While a world's wallet holds at least this share of its healthy size, its market pays full price for goods. Below it, what it pays falls to nothing at empty, and it refuses sales it can't afford. At 1 any drop lowers prices. |
 | `minimumWallet` | 1000 | credits | 500-1500 | The smallest healthy wallet of any world with people (nobody-lives-here worlds have none). The formula above gives 0 below 10,000 people, so without it a Battle Station (5,000-7,000 people) refuses every sale. Kept below a Trading Post's 1,500. 0 restores the plain formula. |
+
+## Credit (`credit`)
+
+Each company has one credit line with the bank. How much it may owe depends on its **collateral**: its worlds, their
+finished buildings at build cost, and its stock. Cash is left out, or borrowed cash would raise the limit. Interest is
+taken at the end of each week, on the average owed over the week, and the bank keeps it.
+
+| Key | Default | Units | Range | What changing it does |
+|---|---|---|---|---|
+| `limitShare` | 0.5 | fraction of collateral | 0.25-0.75 | The most a company may owe. At 0.5 a new company can borrow about 24,600, more than twice its starting cash. Lower makes growth wait for profits; higher lets one bad build leave more debt than a company can earn back. Below 0 it's ignored. |
+| `tiers` | five, AAA to CCC | list | see below | What a debt costs, from the safest tier to the riskiest. The tier comes from debt ÷ collateral and applies to the whole debt. A list with a bad entry is ignored as a whole. |
+
+Each tier has:
+- `rating`: the name players see
+- `maxLeverage`: the most debt ÷ collateral it covers, rising from tier to tier. The last is `null` and takes
+  everything above; a company lands there when its collateral falls after it borrowed
+- `weeklyRate`: a week's interest as a fraction of the debt. Shipped: 0.01, 0.015, 0.0225, 0.03, 0.035. Range 0.005-0.05
+
+**Compare rates with what chains earn.** A bread chain earns about 20% of its cost a week and a glassware chain about
+7%, so at 2-3% borrowing pays for either, but takes about a third of the glassware chain's income.
 
 ## New game galaxy (`galaxy`)
 
