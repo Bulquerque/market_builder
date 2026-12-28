@@ -694,6 +694,28 @@ class Game {
   }
 
   /**
+   * What a build at the player's current world would cost, for the confirmation window. See `src/construction.js`.
+   * @param {{buildingType: string, product: (string|undefined)}} request - The build.
+   * @returns {Object} The quote, or `{ success: false, reason }`.
+   * @example
+   * const quote = game.quoteBuildAtCurrentObject({ buildingType: 'Farm', product: 'cotton' });
+   */
+  quoteBuildAtCurrentObject(request) {
+    return construction.quoteBuildAtCurrentObject(this, request);
+  }
+
+  /**
+   * Build at the player's current world, never above the total they confirmed. See `src/construction.js`.
+   * @param {{buildingType: string, product: (string|undefined), agreedTotal: number}} request - The build.
+   * @returns {Object} Result, with `priceRisen` and the new `quote` when it now costs more.
+   * @example
+   * const result = game.confirmBuildAtCurrentObject({ buildingType: 'Farm', product: 'cotton', agreedTotal: 1195 });
+   */
+  confirmBuildAtCurrentObject(request) {
+    return construction.confirmBuildAtCurrentObject(this, request);
+  }
+
+  /**
    * Set what one finished building at the player's current object makes, from the next day (D-50, D-72).
    * @param {number} buildingId - The building's instance id at this world.
    * @param {string} product - Good id, one of the building's `products`.

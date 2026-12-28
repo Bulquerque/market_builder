@@ -1,12 +1,13 @@
 /**
  * IPC handlers for company money: the player investing in a company, company loans from the bank
  * (borrowing, repaying, paying off, and setting a loan's repayment rate), and the cash its factories keep back
- * from buying inputs (M2.3, D-110).
+ * from buying inputs (M2.3, D-110). Also the list of worlds a company runs (M1.8).
  * Every movement goes through `src/economy/companyFinance.js` and the game's `Money`.
  *
- * The rest of the company handlers (profile, dividends, shares) still live in `src/windowManager.js`; M1.8
+ * The rest of the company handlers (profile, dividends, shares) still live in `src/windowManager.js`; M1.10
  * moves them here (#50).
  */
+const { getCompanyWorlds } = require('../companyWorlds');
 const { transferToCompany, takeCompanyLoan, repayCompanyLoan } = require('../economy/companyFinance');
 
 /**
@@ -68,6 +69,12 @@ function registerCompanyHandlers({
       company: getCompanyManagementState(corporation)
     };
   }
+
+  // IPC: The worlds a player's company runs, for the company window's Worlds tab (D-138). View only.
+  ipcMain.handle('get-company-worlds', (event, payload = {}) => {
+    const corporation = findPlayerControlledCorporation(payload.companyName);
+    return { worlds: corporation ? getCompanyWorlds(getCurrentGame(), corporation) : [] };
+  });
 
   // IPC: Move some of the player's own credits into a company they control.
   ipcMain.handle('transfer-to-company', (event, payload = {}) => {

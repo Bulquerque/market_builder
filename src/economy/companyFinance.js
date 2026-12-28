@@ -29,8 +29,9 @@ function isWholeCredits(amount) {
  * @param {Object} options.player - The player, whose credits top up the company.
  * @param {Object} options.galaxy - The galaxy reserve, paid for imports.
  * @param {Function} [options.getMessage] - `(key, vars, fallback) => string`, for construction messages.
- * @returns {{availableCredits: number, pay: Function, getMessage: Function}} The payment `constructBuilding()`
- *   takes. `pay({ world, toWorld, toGalaxy })` returns true when everything was paid.
+ * @returns {{availableCredits: number, split: Function, pay: Function, getMessage: Function}} The payment
+ *   `constructBuilding()` takes. `pay({ world, toWorld, toGalaxy })` returns true when everything was paid;
+ *   `split(total)` says who would pay what, `{ companyPays, playerPays }`, and moves nothing.
  * @example
  * const payment = createConstructionPayment({ money, company, player, galaxy, getMessage });
  * constructBuilding(world, 'Farm', buildingsData, payment, pricing); // src/construction.js
@@ -45,6 +46,11 @@ function createConstructionPayment({ money, company, player, galaxy, getMessage 
 
     get availableCredits() {
       return companyCash() + playerCredits();
+    },
+
+    split(total) {
+      const companyPays = Math.min(companyCash(), total);
+      return { companyPays, playerPays: total - companyPays };
     },
 
     pay({ world, toWorld = 0, toGalaxy = 0 }) {

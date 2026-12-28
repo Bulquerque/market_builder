@@ -78,7 +78,8 @@ through `preload.js`. Module-level detail for contributors is in [app/CLAUDE.md]
 - **commandParser.js** - Parses commands typed into the console
 - **modalManager.js** - Shared modal machinery, plus the player status, corporation status, universe map and
   jump planner windows
-- **companyModal.js** - Company management and the build menu
+- **companyModal.js** - Company management, with a list of your worlds
+- **buildingsModal.js**, **buildConfirmModal.js** - The build menu, and confirming what a build costs
 - **tradeModal.js** - Buying and selling at a market
 - **gameHelpers.js** - Shared helpers (template loading, cargo mass, message labels) on `window.gameHelpers`
 
@@ -207,7 +208,7 @@ The game uses a configurable data directory system to support multiple languages
   - Energy, shields, and weapon capabilities
   - Production capabilities (manufacturing, farming, mining, etc.)
   - Build costs and operational costs. `buildCost.goods` names real goods from goods.json (20 units or fewer
-    each), bought from the local market at its current price when construction starts. `maxPerWorld` is how
+    each), bought from the local market at its current price when you confirm the build. `maxPerWorld` is how
     many of a type one world may hold (1 when missing); a world's total is limited by its population
 
 - **ships.json** - Ship types including:
@@ -415,6 +416,12 @@ A Factory gains experience on days it runs: 5% more runs a day at 20, 50, 120, 3
 another recipe for the same goods costs one stage; any other switch loses it all. Switching back before the Factory
 next runs costs nothing. The build menu shows each Factory's stage and what a switch would cost. More output isn't
 always more money: once a world has all it wants of a good, extra units lower the price.
+
+### Building
+
+You build on a world, or change what its buildings make, while docked or landed there. Before anything is bought you
+see what each good costs locally and imported, the total, and who pays. The company window's Worlds tab lists your
+worlds and how far away each one is.
 
 ### Retail
 

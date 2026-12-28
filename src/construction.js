@@ -140,27 +140,43 @@ function describePurchaseFailure(failure, goodsData, getMessage) {
 }
 
 /**
- * Queue a building at a world and pay for it: the build credits plus the build-cost goods, bought from the
- * world's own market through `quotePurchase()` at the current price, with any shortfall imported from the
- * galaxy (D-42). Build credits and local goods are paid to the world's wallet, imports to the galaxy.
+ * The refusal when the payers can't cover a build.
+ * @param {Function} [getMessage] - Message resolver.
+ * @param {number} requiredCredits - The whole cost.
+ * @param {number} availableCredits - What the company and the player hold together.
+ * @returns {{success: false, reason: string}} The refusal.
+ * @example
+ * return insufficientCredits(payment.getMessage, 1200, 300);
+ */
+function insufficientCredits(getMessage, requiredCredits, availableCredits) {
+  return {
+    success: false,
+    reason: localize(getMessage, 'construction.reasons.insufficient_building_credits',
+      { requiredCredits, availableCredits },
+      `Not enough credits to build here. Need ${requiredCredits} cr, have ${availableCredits} cr`)
+  };
+}
+
+/**
+ * Work out what one more building would cost now, checking it may be built here, without changing anything: the
+ * build credits plus the build-cost goods, priced through `quotePurchase()` at the current market price, with any
+ * shortfall imported from the galaxy (D-42). Says nothing about who can afford it.
  * @param {Object} world - Stellar object.
  * @param {string} buildingType - Building type from buildings.json.
  * @param {Object} buildingsData - Building definitions from buildings.json.
- * @param {Object} [payment={}] - Who pays: `{ availableCredits, pay({ world, toWorld, toGalaxy }), getMessage }`,
- *   from `createConstructionPayment()` in `src/economy/companyFinance.js`.
  * @param {Object} [pricing={}] - `{ goodsData, internals, recipes }` for pricing the build-cost goods; `recipes`
  *   gives a Factory's choices (M2.3).
  * @param {Object} [options={}] - Options.
  * @param {string} [options.product] - What a production building will make: one of its `products`, or for a
  *   Factory one of its recipes; the first when omitted (D-50).
- * @returns {Object} `{ success: true, buildingId, buildingType, buildingLabel, product, ticksRemaining, goodsCost,
- *   importCost, totalCost }` (totalCost is build credits plus goods; product null for a building that makes
- *   nothing), or `{ success: false, reason }`.
+ * @param {Function} [options.getMessage] - Message resolver, for a refusal.
+ * @returns {Object} `{ success: true, label, product, ticks, buildCredits, purchase, total }` (`purchase` from
+ *   `quotePurchase()`), or `{ success: false, reason }`.
  * @example
- * const result = constructBuilding(world, 'Farm', buildingsData, payment, { goodsData, internals }, { product: 'cotton' });
+ * const { total } = quoteConstruction(world, 'Farm', buildingsData, { goodsData, internals, recipes });
  */
-function constructBuilding(world, buildingType, buildingsData, payment = {}, pricing = {}, options = {}) {
-  const getMessage = payment?.getMessage;
+function quoteConstruction(world, buildingType, buildingsData, pricing = {}, options = {}) {
+  const { getMessage } = options;
   const refusal = buildRefusal(world, buildingType, buildingsData);
   if (refusal) {
     return { success: false, reason: localize(getMessage, refusal.key, refusal.vars, refusal.fallback) };
@@ -192,19 +208,47 @@ function constructBuilding(world, buildingType, buildingsData, payment = {}, pri
 
   // TODO(D-41): `buildingCredits` stays in stellarObjects.json unused; decide whether it becomes a subsidy.
   const buildCredits = Number(buildCost.credits || 0);
-  const requiredCredits = buildCredits + purchase.total;
-  const availableCredits = Number(payment?.availableCredits || 0);
-  const insufficientCredits = () => ({
-    success: false,
-    reason: localize(getMessage, 'construction.reasons.insufficient_building_credits',
-      { requiredCredits, availableCredits },
-      `Not enough credits to build here. Need ${requiredCredits} cr, have ${availableCredits} cr`)
-  });
-  if (availableCredits < requiredCredits) {
-    return insufficientCredits();
+  return {
+    success: true,
+    label,
+    product,
+    ticks: buildCost.ticks,
+    buildCredits,
+    purchase,
+    total: buildCredits + purchase.total
+  };
+}
+
+/**
+ * Queue a building at a world and pay for it at the price `quoteConstruction()` gives now. Build credits and local
+ * goods are paid to the world's wallet, imports to the galaxy.
+ * @param {Object} world - Stellar object.
+ * @param {string} buildingType - Building type from buildings.json.
+ * @param {Object} buildingsData - Building definitions from buildings.json.
+ * @param {Object} [payment={}] - Who pays: `{ availableCredits, pay({ world, toWorld, toGalaxy }), getMessage }`,
+ *   from `createConstructionPayment()` in `src/economy/companyFinance.js`.
+ * @param {Object} [pricing={}] - `{ goodsData, internals, recipes }`, as for `quoteConstruction()`.
+ * @param {Object} [options={}] - `{ product }`, as for `quoteConstruction()`.
+ * @returns {Object} `{ success: true, buildingId, buildingType, buildingLabel, product, ticksRemaining, goodsCost,
+ *   importCost, totalCost }` (totalCost is build credits plus goods; product null for a building that makes
+ *   nothing), or `{ success: false, reason }`.
+ * @example
+ * const result = constructBuilding(world, 'Farm', buildingsData, payment, { goodsData, internals }, { product: 'cotton' });
+ */
+function constructBuilding(world, buildingType, buildingsData, payment = {}, pricing = {}, options = {}) {
+  const getMessage = payment?.getMessage;
+  const quoted = quoteConstruction(world, buildingType, buildingsData, pricing, { ...options, getMessage });
+  if (!quoted.success) {
+    return quoted;
   }
 
-  const entry = world.buildings.enqueue(buildingType, { label, ticks: buildCost.ticks, product });
+  const { label, product, ticks, buildCredits, purchase, total } = quoted;
+  const availableCredits = Number(payment?.availableCredits || 0);
+  if (availableCredits < total) {
+    return insufficientCredits(getMessage, total, availableCredits);
+  }
+
+  const entry = world.buildings.enqueue(buildingType, { label, ticks, product });
   const paid = typeof payment?.pay === 'function' && payment.pay({
     world,
     toWorld: buildCredits + purchase.localTotal,
@@ -212,7 +256,7 @@ function constructBuilding(world, buildingType, buildingsData, payment = {}, pri
   });
   if (!paid) {
     world.buildings.cancel(entry.id);
-    return insufficientCredits();
+    return insufficientCredits(getMessage, total, availableCredits);
   }
 
   purchase.purchases.forEach(({ goodName, localQuantity }) => {
@@ -227,10 +271,10 @@ function constructBuilding(world, buildingType, buildingsData, payment = {}, pri
     buildingType,
     buildingLabel: label,
     product,
-    ticksRemaining: buildCost.ticks,
+    ticksRemaining: ticks,
     goodsCost: purchase.total,
     importCost: purchase.importTotal,
-    totalCost: requiredCredits
+    totalCost: total
   };
 }
 
@@ -481,7 +525,38 @@ function messagesOf(game) {
 }
 
 /**
- * Queue construction of a building at the player's current world, paid by the company that controls it.
+ * What pricing a build needs from the game.
+ * @param {Object} game - The game.
+ * @returns {{goodsData: Object, internals: Object, recipes: Object}} The `pricing` argument of
+ *   `quoteConstruction()` and `constructBuilding()`.
+ * @example
+ * const quoted = quoteConstruction(world, 'Farm', game.getBuildingsData(), buildPricing(game));
+ */
+function buildPricing(game) {
+  return { goodsData: game.getMarket().getGoodsData(), internals: game.getInternals(), recipes: game.getRecipes() };
+}
+
+/**
+ * Who pays for the player's builds at a world: the company that controls it, topped up from the player's credits.
+ * @param {Object} game - The game.
+ * @param {Object|null} company - The controlling company, or null when the player owns the world in person.
+ * @returns {Object} Payment from `createConstructionPayment()`.
+ * @example
+ * const payment = buildPayment(game, findControllingCorporation(world, player, corporations));
+ */
+function buildPayment(game, company) {
+  return createConstructionPayment({
+    money: game.getMoney(),
+    company,
+    player: game.getPlayer(),
+    galaxy: game.getGalaxy(),
+    getMessage: messagesOf(game)
+  });
+}
+
+/**
+ * Queue construction of a building at the player's current world, paid by the company that controls it. The
+ * interface goes through `confirmBuildAtCurrentObject()`, which holds the price to what the player agreed to.
  * @param {Object} game - The game.
  * @param {string} buildingType - Building type from buildings.json.
  * @param {string} [product] - What a production building will make (D-50), or a Factory's recipe (M2.3); its
@@ -496,20 +571,96 @@ function buildBuildingAtCurrentObject(game, buildingType, product) {
     return failure;
   }
 
-  const payment = createConstructionPayment({
-    money: game.getMoney(),
-    company: findControllingCorporation(world, game.getPlayer(), game.getCorporations()),
-    player: game.getPlayer(),
-    galaxy: game.getGalaxy(),
-    getMessage: messagesOf(game)
-  });
-  const options = product === undefined || product === null ? {} : { product };
-  const result = constructBuilding(world, buildingType, game.getBuildingsData(), payment, {
-    goodsData: game.getMarket().getGoodsData(),
-    internals: game.getInternals(),
-    recipes: game.getRecipes()
-  }, options);
+  const company = findControllingCorporation(world, game.getPlayer(), game.getCorporations());
+  const result = constructBuilding(world, buildingType, game.getBuildingsData(), buildPayment(game, company),
+    buildPricing(game), { product: product ?? undefined });
   return result.success ? { ...result, objectId: world.id } : result;
+}
+
+/**
+ * What the confirmation window shows before a build at the player's current world (#70, D-139): every cost and who
+ * pays. Changes nothing.
+ * @param {Object} game - The game.
+ * @param {{buildingType: string, product: (string|undefined)}} request - The build.
+ * @returns {Object} `{ success: true, worldName, buildingType, buildingLabel, product, productLabel, goods,
+ *   buildCredits, total, buildTicks, companyName, companyPays, playerPays, affordable, reason }` (`goods` lists each
+ *   good's local and imported units and cost; `reason` says why it isn't affordable), or `{ success: false, reason }`.
+ * @example
+ * const quote = quoteBuildAtCurrentObject(game, { buildingType: 'Farm', product: 'cotton' });
+ */
+function quoteBuildAtCurrentObject(game, { buildingType, product } = {}) {
+  const { world, failure } = controlledLocalWorld(game);
+  if (failure) {
+    return failure;
+  }
+  const pricing = buildPricing(game);
+  const quoted = quoteConstruction(world, buildingType, game.getBuildingsData(), pricing,
+    { product: product ?? undefined, getMessage: messagesOf(game) });
+  if (!quoted.success) {
+    return quoted;
+  }
+
+  const company = findControllingCorporation(world, game.getPlayer(), game.getCorporations());
+  const payment = buildPayment(game, company);
+  const affordable = payment.availableCredits >= quoted.total;
+  const recipe = pricing.recipes[quoted.product];
+  const made = recipe?.building === buildingType ? recipe : pricing.goodsData[quoted.product];
+  return {
+    success: true,
+    worldName: world.name,
+    buildingType,
+    buildingLabel: quoted.label,
+    product: quoted.product,
+    productLabel: quoted.product && (made?.label || quoted.product),
+    goods: quoted.purchase.purchases.map(purchase => ({
+      ...purchase,
+      label: pricing.goodsData[purchase.goodName]?.label || purchase.goodName
+    })),
+    buildCredits: quoted.buildCredits,
+    total: quoted.total,
+    buildTicks: quoted.ticks,
+    companyName: company?.name ?? null,
+    ...payment.split(quoted.total),
+    affordable,
+    reason: affordable ? null : insufficientCredits(payment.getMessage, quoted.total, payment.availableCredits).reason
+  };
+}
+
+/**
+ * Build at the player's current world at the price they confirmed (#70, D-139). It is priced again here: if it now
+ * costs more than `agreedTotal` nothing happens and the new quote comes back; if it costs less, they pay less.
+ * @param {Object} game - The game.
+ * @param {Object} request - The build.
+ * @param {string} request.buildingType - Building type from buildings.json.
+ * @param {string} [request.product] - What it will make, or a Factory's recipe.
+ * @param {number} request.agreedTotal - The total the player confirmed.
+ * @returns {Object} The result of `buildBuildingAtCurrentObject()`, or `{ success: false, reason }`, with
+ *   `priceRisen: true` and the new `quote` when the price went up.
+ * @example
+ * const result = confirmBuildAtCurrentObject(game, { buildingType: 'Farm', product: 'cotton', agreedTotal: 1195 });
+ */
+function confirmBuildAtCurrentObject(game, { buildingType, product, agreedTotal } = {}) {
+  const quote = quoteBuildAtCurrentObject(game, { buildingType, product });
+  if (!quote.success) {
+    return quote;
+  }
+  if (!Number.isInteger(agreedTotal)) {
+    return {
+      success: false,
+      reason: game.getMessage('construction.reasons.not_confirmed', {}, 'Confirm the cost before building')
+    };
+  }
+  if (quote.total > agreedTotal) {
+    return {
+      success: false,
+      priceRisen: true,
+      reason: game.getMessage('construction.reasons.price_risen',
+        { agreedTotal: agreedTotal.toLocaleString(), total: quote.total.toLocaleString() },
+        `The price rose from ${agreedTotal} cr to ${quote.total} cr`),
+      quote
+    };
+  }
+  return buildBuildingAtCurrentObject(game, buildingType, product);
 }
 
 /**
@@ -591,11 +742,14 @@ module.exports = {
   buildRefusal,
   findControllingCorporation,
   controlledLocalWorld,
+  quoteConstruction,
   constructBuilding,
   grantBuilding,
   getBuildOptions,
   setBuildingProduct,
   buildBuildingAtCurrentObject,
+  quoteBuildAtCurrentObject,
+  confirmBuildAtCurrentObject,
   setBuildingProductAtCurrentObject,
   getBuildableBuildingsForCurrentObject
 };

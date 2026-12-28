@@ -63,6 +63,95 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
     });
   });
 
+  describe('confirming a build (#70, D-139)', () => {
+    const request = { buildingType: 'Farm', product: 'cotton' };
+
+    test('the quote shows every cost and who pays, and changes nothing', () => {
+      const { game, world } = landedAtHome();
+      const company = game.getPlayer().corporation;
+      const before = { stock: world.getMarketStock('refinedMetal'), cash: company.getBalance() };
+      const quote = game.quoteBuildAtCurrentObject(request);
+
+      expect(quote).toEqual(expect.objectContaining({
+        success: true, worldName: world.name, buildingLabel: 'Farm', product: 'cotton', productLabel: 'Cotton',
+        companyName: company.name, affordable: true, reason: null
+      }));
+      expect(quote.goods.length).toBeGreaterThan(0);
+      quote.goods.forEach(good => expect(good.localQuantity + good.importedQuantity).toBe(good.quantity));
+      expect(quote.total).toBe(quote.buildCredits + quote.goods.reduce((sum, good) => sum + good.total, 0));
+      expect(quote.companyPays + quote.playerPays).toBe(quote.total);
+      expect(world.getMarketStock('refinedMetal')).toBe(before.stock);
+      expect(company.getBalance()).toBe(before.cash);
+      expect(world.buildings.queued()).toEqual([]);
+    });
+
+    test('names a Factory\'s recipe, and nothing for a building that makes nothing', () => {
+      const { game } = landedAtHome();
+      expect(game.quoteBuildAtCurrentObject({ buildingType: 'Factory', product: 'flour' }).productLabel)
+        .toBe(game.getRecipes().flour.label);
+      expect(game.quoteBuildAtCurrentObject({ buildingType: 'Warehouse' }).productLabel).toBeNull();
+    });
+
+    test('building at the agreed total pays exactly the quote', () => {
+      const { game, world } = landedAtHome();
+      const { total } = game.quoteBuildAtCurrentObject(request);
+      expect(game.confirmBuildAtCurrentObject({ ...request, agreedTotal: total }))
+        .toEqual(expect.objectContaining({ success: true, totalCost: total, product: 'cotton', objectId: world.id }));
+      expect(game.auditMoney().balanced).toBe(true);
+    });
+
+    test('a price that has risen buys nothing and returns the new quote', () => {
+      const { game, world } = landedAtHome();
+      const company = game.getPlayer().corporation;
+      const { total } = game.quoteBuildAtCurrentObject(request);
+      const cash = company.getBalance();
+      const result = game.confirmBuildAtCurrentObject({ ...request, agreedTotal: total - 1 });
+      expect(result).toEqual(expect.objectContaining({ success: false, priceRisen: true }));
+      expect(result.quote.total).toBe(total);
+      expect(result.reason).toContain('The price rose');
+      expect(company.getBalance()).toBe(cash);
+      expect(world.buildings.queued()).toEqual([]);
+    });
+
+    test('a price that has fallen charges the lower one', () => {
+      const { game } = landedAtHome();
+      const { total } = game.quoteBuildAtCurrentObject(request);
+      expect(game.confirmBuildAtCurrentObject({ ...request, agreedTotal: total + 500 }).totalCost).toBe(total);
+    });
+
+    test('needs a confirmed total', () => {
+      const { game, world } = landedAtHome();
+      expect(game.confirmBuildAtCurrentObject(request)).toEqual({ success: false, reason: 'Confirm the cost before building.' });
+      expect(game.confirmBuildAtCurrentObject().success).toBe(false);
+      expect(world.buildings.queued()).toEqual([]);
+    });
+
+    test('building and switching need the player in port at the world (D-136)', () => {
+      const { game, world } = landedAtHome();
+      const { total } = game.quoteBuildAtCurrentObject(request);
+      game.takeOff();
+
+      const refusal = { success: false, reason: 'You must be docked or landed to build' };
+      expect(game.quoteBuildAtCurrentObject(request)).toEqual(refusal);
+      expect(game.confirmBuildAtCurrentObject({ ...request, agreedTotal: total })).toEqual(refusal);
+      expect(game.setBuildingProductAtCurrentObject(1, 'cotton')).toEqual(refusal);
+      expect(world.buildings.queued()).toEqual([]);
+    });
+
+    test('says when the company and player together can\'t afford it', () => {
+      const { game } = landedAtHome();
+      const company = game.getPlayer().corporation;
+      const { total } = game.quoteBuildAtCurrentObject(request);
+      [company, game.getPlayer()].forEach(holder => {
+        game.getMoney().transfer(holder, game.getGalaxy(), holder.getBalance(), 'drift');
+      });
+      const quote = game.quoteBuildAtCurrentObject(request);
+      expect(quote).toEqual(expect.objectContaining({ success: true, affordable: false }));
+      expect(quote.reason).toContain('Not enough credits');
+      expect(game.confirmBuildAtCurrentObject({ ...request, agreedTotal: total * 2 }).success).toBe(false);
+    });
+  });
+
   describe('setBuildingProductAtCurrentObject', () => {
     test('switches a built Farm\'s crop and says so', () => {
       const { game, world } = landedAtHome();

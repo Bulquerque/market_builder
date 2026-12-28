@@ -4,6 +4,12 @@
   const companyModal = typeof window !== 'undefined' && window.companyModal
     ? window.companyModal
     : require('./companyModal');
+  const buildingsModal = typeof window !== 'undefined' && window.buildingsModal
+    ? window.buildingsModal
+    : require('./buildingsModal');
+  const buildConfirmModal = typeof window !== 'undefined' && window.buildConfirmModal
+    ? window.buildConfirmModal
+    : require('./buildConfirmModal');
   const tradeModal = typeof window !== 'undefined' && window.tradeModal
     ? window.tradeModal
     : require('./tradeModal');
@@ -42,8 +48,16 @@
     _resolveMessageText = context.resolveMessageText;
     _executeJumpSequence = context.executeJumpSequence;
 
-    const modalContext = { ...context, loadModal, closeModal };
+    const modalContext = {
+      ...context,
+      loadModal,
+      closeModal,
+      // The build menu opens its confirmation (M1.8, #70)
+      openBuildConfirmModal: (request, onCancel) => buildConfirmModal.openBuildConfirmModal(request, onCancel)
+    };
     companyModal.init(modalContext);
+    buildingsModal.init(modalContext);
+    buildConfirmModal.init(modalContext);
     tradeModal.init(modalContext);
     stockModal.init(modalContext);
 
@@ -660,7 +674,8 @@
     openTradeModal: (stellarObject) => tradeModal.openTradeModal(stellarObject),
     openStockModal: (stellarObject) => stockModal.openStockModal(stellarObject),
     openBuildingsModal: (stellarObject, buildableBuildings) =>
-      companyModal.openBuildingsModal(stellarObject, buildableBuildings),
+      buildingsModal.openBuildingsModal(stellarObject, buildableBuildings),
+    openBuildConfirmModal: (request, onCancel) => buildConfirmModal.openBuildConfirmModal(request, onCancel),
     openUniverseMapModal,
     openJumpPlanner,
     renderUniverseMap,

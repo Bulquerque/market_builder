@@ -149,10 +149,18 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     inputs, outputs, `runsPerDay`, `perDay` from `projectedMargin()`); switching says `construction.recipe_set`,
     or `recipe_set_experience` when it drops a stage. Pass `internals` to `setBuildingProduct()` too. A finished
     Factory's build menu instance has `experience` and `outlook` (its own runs, margin and stage on each recipe, M2.6)
-  - The player's actions: `buildBuildingAtCurrentObject(game, type, product)`,
+  - `quoteConstruction()` prices a build and changes nothing; `constructBuilding()` is that plus paying
+  - The player's actions: `quoteBuildAtCurrentObject(game, { buildingType, product })`,
+    `confirmBuildAtCurrentObject(game, { buildingType, product, agreedTotal })`,
     `setBuildingProductAtCurrentObject(game, buildingId, product)`, `getBuildableBuildingsForCurrentObject(game)`.
-    The `Game` methods of the same names delegate here. They require the player docked or landed at a world
-    they control
+    The `Game` methods of the same names delegate here. **They require the player docked or landed at a world
+    they control (D-136): nothing is built or switched from afar, or there would be little point to travel**
+  - **Every build is confirmed (#70, D-139):** the interface shows the quote and builds with the total the player
+    agreed to. It is priced again; if it now costs more, nothing is bought and `priceRisen` and the new `quote` come
+    back. `buildBuildingAtCurrentObject(game, type, product)` is the step under it, without that check
+
+- **src/companyWorlds.js** - `getCompanyWorlds(game, company)`: the company window's Worlds tab (D-138), view only:
+  each world's system, value, building slots and `distanceTicks` from the ship (0 in its system, null with no route)
 
 - **src/market.js** - Market stocking and trades
   - `Market` class (built by `Game` with its internals): `initializeMarkets()`, `quoteTrade()`,
@@ -311,7 +319,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 - **src/ipc/companyHandlers.js** - `registerCompanyHandlers(deps)`: `transfer-to-company`, `take-company-loan`,
   `make-company-loan-payment` (`payOff: true` pays what remains, read in the main process),
   `set-company-loan-repayment-rate`, `set-company-cash-reserve` (M2.3, D-110: `{ companyName, amount }`, a whole
-  number 0 or more), with localized `company_management.results.*` messages. `get-company-management-state`
+  number 0 or more) and `get-company-worlds` (M1.8, `{ worlds }`), with localized `company_management.results.*` messages. `get-company-management-state`
   (windowManager.js) adds `factoryCashReserve`, the default until set. The other company
   handlers move here in M1.10 (#50)
 
@@ -363,7 +371,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `isDayBoundary`, `ticksUntilNextDay`, `dayOfWeek`, `describeClock`). Days are 1-based; a day ends at each
     multiple of `ticksPerDay`. The tick clock starts at 0, but players see the day of the week (1-7) and the
     tick of the day (1 to `ticksPerDay`) from `describeClock`; `day` is the running count, for logic (D-49). Tuning is the `calendar` block of `data/game_internals.json`
-  - `clock.js`: `advanceTicks(game, n, action)`, the only code that moves the clock. Per tick: (M1.8 orders),
+  - `clock.js`: `advanceTicks(game, n, action)`, the only code that moves the clock. Per tick:
     `'tick'` `{ ticks, delta, action, notify }`, then on a day boundary `runDailyCycle()` and `'day'`. A
     re-entrant call (from a tick listener or a daily step) throws. Returns the last tick's data plus every
     `notices` entry and day report (`days`) produced
@@ -405,7 +413,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     they are about four times slower under Jest
   - `random.js`: a seeded `Math.random` swapped in for the length of a run (`withRandom()`), because the game
     draws from `Math.random` directly. Only the harness does this; the game's own seeded RNG comes in M4.1
-  - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (orders, loans, factories)
+  - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (loans, rivals)
 
 - **src/ipc/timeHandlers.js** - `registerTimeHandlers(deps)`: `advance-time` (invoke), returning
   `{ success, stopReason, daysAdvanced, notices, days, clock }` or `{ success: false, reason }`

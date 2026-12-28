@@ -109,7 +109,6 @@
     "takeoff_failed": "Takeoff failed: {reason}",
     "docking_request": "Requesting docking permission at {objectName}...",
     "landing_request": "Preparing for landing on {objectName}...",
-    "build_request": "Starting construction of {buildingType}...",
     "dock_success": "Welcome to {objectName}. Docking sequence complete.",
     "dock_failed": "Docking failed: {reason}",
     "land_success": "Welcome to {objectName}. Landing sequence complete.",
@@ -281,6 +280,7 @@
   "construction": {
     "product_set": "{buildingType} at {objectName} will make {productLabel} from tomorrow.",
     "product_error": "Unable to change what it makes right now.",
+    "build_error": "Unable to build right now.",
     "reasons": {
       "unknown_building_type": "Unknown building type",
       "unsupported_building": "{buildingType} is not supported here",
@@ -291,9 +291,32 @@
       "not_docked_or_landed": "You must be docked or landed to build",
       "not_controlled": "You do not control this stellar object",
       "no_active_game": "No active game",
+      "not_confirmed": "Confirm the cost before building.",
+      "price_risen": "The price rose from {agreedTotal} cr to {total} cr. Nothing was paid; check the new price.",
       "invalid_product": "{buildingType} can't make that.",
       "product_not_built": "There is no such building here to change.",
       "product_invalid_product": "{buildingType} can't make that."
+    },
+    "confirm": {
+      "modal_title": "Confirm Construction",
+      "heading": "Build {buildingType} at {objectName}?",
+      "heading_making": "Build {buildingType} ({productLabel}) at {objectName}?",
+      "good_heading": "Item",
+      "local_heading": "Local market",
+      "import_heading": "Imported",
+      "cost_heading": "Cost",
+      "good_name": "{quantity} {goodName}",
+      "part": "{units} for {cost} cr",
+      "none": "None",
+      "build_credits": "Construction",
+      "total": "Total",
+      "amount": "{amount} cr",
+      "company_pays": "{companyName} pays {amount} cr.",
+      "player_pays": "You add {amount} cr of your own credits, because {companyName} is short.",
+      "player_pays_all": "You pay {amount} cr of your own credits.",
+      "timing": "Construction starts at once and takes {ticks} ticks.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
     },
     "menu": {
       "modal_title": "Buildings",
@@ -412,12 +435,11 @@
       "profile": "Profile",
       "finance": "Finance",
       "loans": "Loans",
-      "trade_routes": "Trade Routes"
+      "worlds": "Worlds"
     },
     "profile": {
       "heading": "Company Profile",
       "overview_heading": "Corporate Overview",
-      "owned_stellar_objects": "Owned Stellar Objects",
       "fleet": "Fleet",
       "name": "Name:",
       "description": "Description:",
@@ -425,9 +447,7 @@
       "save_failed": "The company profile could not be saved."
     },
     "assets": {
-      "none_stellar_objects": "No stellar objects owned.",
       "none_ships": "No ships owned.",
-      "stellar_object_line": "{name} ({className}) | System: {location} | Value: {value}",
       "ship_line": "{shipName}"
     },
     "finance": {
@@ -482,9 +502,15 @@
       "loan_option": "Loan #{loanId} ({balance})",
       "loan_line": "Loan #{loanId} | Principal: {principal} | Remaining: {remaining} | Interest: {interestRate}% | Repayment: {repaymentRate}%"
     },
-    "trade_routes": {
-      "heading": "Trade Routes",
-      "placeholder": "This tab will be implemented in issue #9."
+    "worlds": {
+      "heading": "Your Worlds",
+      "none": "This company owns no worlds.",
+      "load_error": "The list of worlds could not be loaded.",
+      "name": "{name} ({className})",
+      "details": "System: {systemName} | Value: {value} cr | Buildings: {used} of {limit}",
+      "here": "In this system.",
+      "distance": "{ticks} ticks away by the shortest route.",
+      "unreachable": "No route reaches this world."
     }
   },
   "settings": {

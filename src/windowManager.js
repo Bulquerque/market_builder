@@ -359,7 +359,7 @@ function registerIpcHandlers(dependencies) {
       if (!nameCheck.valid) {
         return { success: false, reason: nameCheck.reason, message: getCompanyNameError(nameCheck) };
       }
-      // TODO(M1.8): use a Corporation accessor for renames when the company IPC cluster moves (#50).
+      // TODO(M1.10): use a Corporation accessor for renames when the company IPC cluster moves (#50).
       corporation.name = nameCheck.name;
     }
 
@@ -722,29 +722,34 @@ function registerIpcHandlers(dependencies) {
     return currentGame.getBuildableBuildingsForCurrentObject();
   });
 
-  // IPC: Attempt building construction at current location. Takes a building type, or
-  // `{ buildingType, product }` to choose what a production building will make (D-50).
-  ipcMain.on('construct-building', (event, request) => {
-    const buildingType = typeof request === 'string' ? request : request?.buildingType;
-    const product = typeof request === 'string' ? undefined : request?.product;
+  /**
+   * Answer a build request at the player's current world, turning a missing game or an exception into a refusal.
+   * @param {Function} action - `(game) => result`.
+   * @returns {Object} The result, or `{ success: false, reason }`.
+   * @example
+   * return answerBuild(game => game.quoteBuildAtCurrentObject(request));
+   */
+  function answerBuild(action) {
     const currentGame = getCurrentGame();
     if (!currentGame) {
-      event.reply('build-result', {
-        success: false,
-        reason: getLocalizedGameMessage(
-          gameSettings.data_directory || 'data/default/en-us',
-          'construction.reasons.no_active_game',
-          {},
-          'No active game',
-          { baseDir, logger }
-        )
-      });
-      return;
+      return { success: false, reason: getMessageText('errors.no_active_game', {}, 'No active game') };
     }
+    try {
+      return action(currentGame);
+    } catch (error) {
+      logger.error('Error handling a build:', error);
+      return { success: false, reason: getMessageText('construction.build_error', {}, 'Unable to build right now') };
+    }
+  }
 
-    const result = currentGame.buildBuildingAtCurrentObject(buildingType, product);
-    event.reply('build-result', result);
-  });
+  // IPC: What a build at the current location would cost, for the confirmation window (#70). Takes
+  // `{ buildingType, product }`.
+  ipcMain.handle('get-build-quote', (event, request) =>
+    answerBuild(game => game.quoteBuildAtCurrentObject(request || {})));
+
+  // IPC: Build at the current location at the price the player confirmed. Takes `{ buildingType, product, agreedTotal }`.
+  ipcMain.handle('construct-building', (event, request) =>
+    answerBuild(game => game.confirmBuildAtCurrentObject(request || {})));
 
   // IPC: Set what a built production building at the current location makes, from the next day (D-50).
   ipcMain.handle('set-building-product', (event, request = {}) => {

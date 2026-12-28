@@ -11,13 +11,13 @@ All interface code lives in this directory tree.
   - Static labels in `game.html` use `data-message`, filled at startup; the clock shows the day of the
     week, the week and the tick of the day, counted from 1
   - Console for messages (uses template system)
-  - Modals: player status, corporation status, jump planner, universe map (in `modalManager.js`); company management and build menu (`companyModal.js`); trade (`tradeModal.js`); company stock (`stockModal.js`, M2.2)
+  - Modals: player status, corporation status, jump planner, universe map (in `modalManager.js`); company management (`companyModal.js`); build menu (`buildingsModal.js`) and its confirmation (`buildConfirmModal.js`, M1.8); trade (`tradeModal.js`); company stock (`stockModal.js`, M2.2)
 - **images** - This is for universal game images, like the logo. These images cannot be overridden by the data directory content.
 
 ## Shared patterns
 
 - **Action buttons** (`.action-btn`): `navigationHandlers` disables them all while an action is in flight
-  (jump, jump sequence, dock, land, take off, build, wait) and re-enables them after. A button that must
+  (jump, jump sequence, dock, land, take off, wait) and re-enables them after. A button that must
   stay disabled whatever happens (a jump while docked or landed, a feature not built yet) carries
   `data-unavailable="true"`. Buttons rendered mid-action start disabled
 - **One listener per result channel**: `window.api.receive()` adds a listener on every call and there is no
@@ -26,14 +26,20 @@ All interface code lives in this directory tree.
 - **Time reports**: an action result's `notices` are shown with `message:time.notices.<type>`, then one
   `time.day_summary` line for each day in `days` on which the player has buildings running (D-52); see
   `_showTimeReport()` in `navigationHandlers.js`
-- **Build menu** (D-50, D-60, D-72): the modal shows the world's `buildingSlots`; each type its count against
+- **Build menu** (D-50, D-60, D-72), `buildingsModal.js`, offered only in port at the player's own world: the modal shows the world's `buildingSlots`; each type its count against
   `maxPerWorld`, one row per building of the type (`createInstanceRow()`, `templates/building-instance.html`)
-  with its own crop picker, and `fillProductPicker()` for what a new one makes. Build sends
-  `construct-building` with `{ buildingType, product }`; a building's Switch invokes `set-building-product` with
+  with its own crop picker, and `fillProductPicker()` for what a new one makes. Build opens the
+  confirmation; a building's Switch invokes `set-building-product` with
   `{ buildingId, product }`, then calls `updateLocationDisplay()`: the Buildings button holds the list fetched when
   the location was last drawn, so anything that changes buildings must redraw it. A type that can't be built shows the main process's `refusal` instead of Build.
   World properties list `buildingSummary` (grouped by type and product, with a count), `constructionSummary`
   and `buildingSlots`
+  - **Confirming a build (M1.8, D-139, #70):** `buildConfirmModal.js` shows `get-build-quote` (each good's local and
+    imported cost, the total, who pays). Confirm invokes `construct-building` with that total as `agreedTotal`; when
+    the price has risen the window shows the new quote and waits for another Confirm. Cancel reopens the build menu
+  - **Worlds tab (M1.8, D-138):** the company window lists its worlds (`get-company-worlds`,
+    `templates/company-world.html`) with their distance. View only: don't add actions on a world the player isn't at
+    (D-136). It took the place of the Trade Routes placeholder; P1 marks routes on these worlds
   - **Recipes (M2.3):** a Factory's `products` are its recipes, each with a `recipe` description (`inputs`,
     `outputs`, `runsPerDay`, `perDay`). `isRecipePicker()` spots them; the pickers are relabelled Recipe and
     `showRecipeDetails()` writes `construction.menu.recipe_details` into `.building-recipe-details` (new) or
