@@ -702,13 +702,6 @@ function registerIpcHandlers(dependencies) {
     }
   });
 
-  // IPC: Return all ship definitions for UI menus and calculations.
-  ipcMain.handle('get-ships-data', () => {
-    const dataDir = gameSettings.data_directory || 'data/default/en-us';
-    const shipsData = JSON.parse(fs.readFileSync(path.join(baseDir, dataDir, 'ships.json'), 'utf-8'));
-    return shipsData;
-  });
-
   // IPC: Return the goods catalog (made goods' values derived from recipes, D-90) for market UI and trading:
   // the active game's, which follows its internals, or the shipped one before a game exists.
   ipcMain.handle('get-goods-data', () => {

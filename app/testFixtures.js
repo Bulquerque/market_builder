@@ -45,6 +45,7 @@ function createModalTestContext() {
     getUniverseState: jest.fn(),
     getUniverseMapData: jest.fn(),
     getGameData: jest.fn(),
+    getShipData: jest.fn(),
     getGameSettings: jest.fn()
   };
 

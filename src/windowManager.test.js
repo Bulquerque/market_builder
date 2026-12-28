@@ -218,7 +218,7 @@ describe('windowManager IPC registration', () => {
         });
       }
       if (filePath.endsWith('ships.json')) {
-        return JSON.stringify([{ id: 'ship-1' }]);
+        return JSON.stringify({ Freighter: { cargoCapacity: 100 } });
       }
       if (filePath.endsWith('goods.json')) {
         return JSON.stringify([{ id: 'good-1' }]);
@@ -800,10 +800,16 @@ describe('windowManager IPC registration', () => {
     expect(handleHandlers['get-goods-data']()).toBe(goods);
   });
 
+  test('get-ship-data alone returns the ship catalog keyed by name', () => {
+    const { handleHandlers } = registerWithMocks();
+
+    expect(handleHandlers['get-ship-data']()).toEqual({ Freighter: { cargoCapacity: 100 } });
+    expect(handleHandlers).not.toHaveProperty('get-ships-data');
+  });
+
   test('returns data payloads and market/trade/passenger handler results', () => {
     const { handleHandlers } = registerWithMocks();
 
-    expect(handleHandlers['get-ships-data']()).toEqual([{ id: 'ship-1' }]);
     expect(handleHandlers['get-goods-data']()).toEqual([{ id: 'good-1' }]);
     expect(handleHandlers['get-buildable-buildings']()).toEqual([]);
     expect(handleHandlers['get-trade-quote']({}, { stellarObjectId: 1, goodName: 'ore', quantity: 1, side: 'buy' }))

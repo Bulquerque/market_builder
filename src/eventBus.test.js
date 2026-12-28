@@ -144,6 +144,51 @@ describe('EventBus', () => {
   });
 
   describe('clear()', () => {
+    test('clears both types of registration for one event and leaves the others active', () => {
+      const listener = jest.fn();
+      const subscriber = { onTick: jest.fn(), onDay: jest.fn() };
+      eventBus.on('tick', listener);
+      eventBus.subscribe('tick', subscriber);
+      eventBus.subscribe('day', subscriber);
+
+      eventBus.clear('tick');
+      eventBus.emit('tick', 1);
+      eventBus.emit('day', 2);
+
+      expect(eventBus.listenerCount('tick')).toBe(0);
+      expect(listener).not.toHaveBeenCalled();
+      expect(subscriber.onTick).not.toHaveBeenCalled();
+      expect(eventBus.listenerCount('day')).toBe(1);
+      expect(subscriber.onDay).toHaveBeenCalledWith(2);
+    });
+
+    test('clears subscribers across events, including events without direct listeners', () => {
+      const subscriber = { onTick: jest.fn(), onDay: jest.fn() };
+      eventBus.subscribe('tick', subscriber);
+      eventBus.subscribe('day', subscriber);
+
+      eventBus.clear();
+      eventBus.emit('tick');
+      eventBus.emit('day');
+
+      expect(subscriber.onTick).not.toHaveBeenCalled();
+      expect(subscriber.onDay).not.toHaveBeenCalled();
+      expect(eventBus.listenerCount('tick')).toBe(0);
+      expect(eventBus.listenerCount('day')).toBe(0);
+    });
+
+    test('clearing during emit takes effect on the next emit for both types', () => {
+      const subscriber = { onTick: jest.fn() };
+      eventBus.on('tick', () => eventBus.clear('tick'));
+      eventBus.subscribe('tick', subscriber);
+
+      eventBus.emit('tick', 1);
+      eventBus.emit('tick', 2);
+
+      expect(subscriber.onTick).toHaveBeenCalledTimes(1);
+      expect(subscriber.onTick).toHaveBeenCalledWith(1);
+    });
+
     test('should remove all listeners for specific event', () => {
       const listener1 = jest.fn();
       const listener2 = jest.fn();
@@ -178,6 +223,23 @@ describe('EventBus', () => {
   });
 
   describe('listenerCount()', () => {
+    test('counts callbacks and distinct subscribers as they register and unsubscribe', () => {
+      const subscriber = { onTick: jest.fn() };
+      const other = { onTick: jest.fn() };
+      const off = eventBus.on('tick', jest.fn());
+      const unsubscribe = eventBus.subscribe('tick', subscriber);
+      eventBus.subscribe('tick', subscriber);
+      eventBus.subscribe('tick', other);
+
+      expect(eventBus.listenerCount('tick')).toBe(3);
+      off();
+      expect(eventBus.listenerCount('tick')).toBe(2);
+      unsubscribe();
+      expect(eventBus.listenerCount('tick')).toBe(1);
+      eventBus.unsubscribe('tick', other);
+      expect(eventBus.listenerCount('tick')).toBe(0);
+    });
+
     test('should return correct number of listeners', () => {
       expect(eventBus.listenerCount('test-event')).toBe(0);
 
