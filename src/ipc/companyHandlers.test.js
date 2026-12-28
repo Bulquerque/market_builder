@@ -25,6 +25,30 @@ function setup() {
   return { game, company: game.getPlayer().corporation, handlers };
 }
 
+describe('get-company-worlds (D-138)', () => {
+  test('lists the company\'s worlds with their distance from the ship', () => {
+    const { game, company, handlers } = setup();
+    const home = game.findStellarObject(company.getHomeWorldId());
+    const list = () => handlers['get-company-worlds']({}, { companyName: company.name }).worlds;
+    const { cost } = game.getUniverse().findShortestPath(game.getPlayer().location, home.location);
+    expect(cost).toBeGreaterThan(0);
+    expect(list()).toEqual([{
+      id: home.id, name: home.name, className: home.className, value: home.value,
+      systemName: game.getUniverse().systems.find(system => system.id === home.location).name,
+      slots: home.getBuildingSlots(), distanceTicks: cost
+    }]);
+
+    game.getPlayer().moveTo(home.location);
+    expect(list()[0].distanceTicks).toBe(0);
+    jest.spyOn(game.getUniverse(), 'findShortestPath').mockReturnValue(null);
+    expect(list()[0].distanceTicks).toBeNull();
+  });
+
+  test('gives nothing for a company the player doesn\'t run', () => {
+    expect(setup().handlers['get-company-worlds']({}, { companyName: 'Nobody' })).toEqual({ worlds: [] });
+  });
+});
+
 describe('company money handlers', () => {
   test('transfer-to-company moves the player\'s credits into the company and says so', () => {
     const { game, company, handlers } = setup();

@@ -2,10 +2,9 @@
  * The game clock: the only code that advances time, and the advance-time controls built on it.
  *
  * `advanceTicks(game, n, action)` is behind `Game.advanceTicks`. For each tick it:
- * 1. (M1.6) executes remote orders now due
- * 2. emits `'tick'` `{ ticks, delta, action, notify }`. Subscribers advance by `delta`; `notify(notice)`
+ * 1. emits `'tick'` `{ ticks, delta, action, notify }`. Subscribers advance by `delta`; `notify(notice)`
  *    reports something the player should hear about, such as construction finishing
- * 3. on a day boundary, calls `runDailyCycle(game, day)` explicitly, then emits `'day'` with the day's
+ * 2. on a day boundary, calls `runDailyCycle(game, day)` explicitly, then emits `'day'` with the day's
  *    report for observers only
  *
  * Notices and day reports from every tick are buffered and returned, so the action that spent the time
@@ -47,7 +46,7 @@ const ADVANCE_MODES = Object.freeze({
 
 /**
  * What stops "until something happens", checked in order after each day. Later milestones add theirs:
- * an order landing (M1.6), cash below 7 days of upkeep (M1.4), a seizure (M2), a rival acquisition (M3).
+ * cash below 7 days of upkeep (M1.4), a seizure (M2), a rival acquisition (M3).
  * Each `test` receives that day's `{ notices, days }`.
  * @type {ReadonlyArray<{reason: string, test: Function}>}
  */
@@ -102,7 +101,6 @@ function advanceTicks(game, numTicks = 1, action = 'unknown') {
       game.setTicks(game.getTicks() + 1);
       lastTickData = { ticks: game.getTicks(), delta: 1, action };
 
-      // TODO(M1.6): execute remote orders that are now due, before the tick event.
       eventBus.emit('tick', { ...lastTickData, notify });
 
       if (isDayBoundary(lastTickData.ticks, ticksPerDay)) {
