@@ -68,14 +68,16 @@ describe('companyDashboard (M1.10)', () => {
 
   test('lists what needs attention, with every name filled in', async () => {
     const attention = [
-      { type: 'low_cash', companyName: 'Acme', cash: '120', upkeep: '80', days: 7 },
-      { type: 'cash_reserve', companyName: 'Acme', worldName: 'Vivant', buildingLabel: 'Factory' },
-      { type: 'market_full', companyName: 'Acme', worldName: 'Vivant', goodLabel: 'Wheat' }
+      { key: 'low_cash', type: 'low_cash', companyName: 'Acme', cash: '120', upkeep: '80', days: 7 },
+      { key: 'a', type: 'cash_reserve', companyName: 'Acme', worldId: 3, worldName: 'Vivant', buildingLabel: 'Factory' },
+      { key: 'b', type: 'market_full', companyName: 'Acme', worldId: 5, worldName: 'Elara', goodLabel: 'Wheat' },
+      { key: 'c', type: 'market_full', companyName: 'Acme', worldId: 5, worldName: 'Elara', goodLabel: 'Yeast' }
     ];
     await companyDashboard.render({ ...dashboard, attention }, messages.resolve);
     const lines = [...document.querySelectorAll('#dashboard-attention li')].map(item => item.textContent);
     expect(lines).toHaveLength(3);
     lines.forEach(line => expect(line).not.toMatch(/[{}]/));
+    expect(lines[2]).toBe('Elara is full of Wheat and Yeast. Production has been reduced.');
     expect(isHidden('dashboard-attention-none')).toBe(true);
     expect(messages.missingKeys).toEqual([]);
   });

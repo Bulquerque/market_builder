@@ -138,14 +138,20 @@
   /**
    * Show what happened while an action spent time: each notice (such as construction finishing), then for each day that
    * ended a line with what the player's worlds earned and paid, any new warning, and at a week's end its summary.
-   * Waits of a week or more leave out the daily lines (D-145). Days on which the player has no buildings running have
-   * no daily line.
+   * Waits of a week or more leave out the daily lines (D-145) and gather each week's warnings together. Days on which
+   * the player has no buildings running have no daily line.
    * @param {{notices?: Object[], days?: Object[]}} result - An action result from the main process.
    * @example
    * _showTimeReport(jumpResult);
    */
   function _showTimeReport(result) {
     const days = result?.days || [];
+    const showDays = days.length < DAY_LINES_BELOW;
+    let warnings = [];
+    const showWarnings = () => {
+      _showAlerts(warnings);
+      warnings = [];
+    };
     const summaries = days.flatMap((day) => day?.weekly || []);
     const inSummary = (alert, { week }) => summaries.some((summary) => summary.week === week &&
       summary.companyName === alert.companyName && summary.attention.some(({ key }) => key === alert.key));
@@ -153,7 +159,7 @@
       _addMessage(`message:time.notices.${notice.type}`, notice);
     });
     days.forEach((day) => {
-      if (days.length < DAY_LINES_BELOW && day?.player?.buildings > 0) {
+      if (showDays && day?.player?.buildings > 0) {
         // Days the company's factories bought inputs name that cost too (M2.3)
         const inputs = day.player.inputs || 0;
         _addMessage(inputs > 0 ? 'message:time.day_summary_factories' : 'message:time.day_summary', {
@@ -166,20 +172,24 @@
         });
       }
       // A warning still true when its week ends in this same wait is left to that week's summary
-      (day?.alerts || []).filter((alert) => !inSummary(alert, day)).forEach(_showAlert);
+      warnings.push(...(day?.alerts || []).filter((alert) => !inSummary(alert, day)));
+      if (showDays || day?.weekly?.length > 0) {
+        showWarnings();
+      }
       (day?.weekly || []).forEach(_showWeek);
     });
+    showWarnings();
   }
 
   /**
-   * Show a warning about one of the player's companies (D-144).
-   * @param {Object} alert - `{ type, companyName, ... }` from a day's report.
+   * Show warnings about the player's companies (D-144), one line for each world.
+   * @param {Object[]} alerts - `{ key, type, ... }` from a day's report or a weekly summary.
    * @returns {void}
    * @example
-   * _showAlert({ type: 'market_full', worldName: 'Vivant', goodLabel: 'Wheat' });
+   * _showAlerts(day.alerts);
    */
-  function _showAlert(alert) {
-    _addMessage(`message:time.alerts.${alert.type}`, alert);
+  function _showAlerts(alerts) {
+    window.gameHelpers.describeAlerts(alerts).forEach(({ messageKey, vars }) => _addMessage(`message:${messageKey}`, vars));
   }
 
   /**
@@ -205,7 +215,7 @@
       netWorth: amount('netWorth'),
       netWorthChange: formatSigned(summary.netWorthChange)
     });
-    summary.attention.forEach(_showAlert);
+    _showAlerts(summary.attention);
   }
 
   /**

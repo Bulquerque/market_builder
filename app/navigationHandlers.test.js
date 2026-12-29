@@ -6,6 +6,7 @@ describe('navigationHandlers', () => {
   let mockContext;
 
   beforeEach(() => {
+    window.gameHelpers = { ...require('./gameHelpers'), logClientError: jest.fn() };
     document.body.innerHTML = `
       <div id="game-console"></div>
       <input id="game-input" />
@@ -870,12 +871,7 @@ describe('navigationHandlers', () => {
           <button id="advance-until-btn" class="action-btn">Wait Until Something Happens</button>
         </div>
       `);
-      window.gameHelpers = { logClientError: jest.fn(), formatSigned: require('./gameHelpers').formatSigned };
       navigationHandlers.init(mockContext);
-    });
-
-    afterEach(() => {
-      delete window.gameHelpers;
     });
 
     const success = {
@@ -977,7 +973,7 @@ describe('navigationHandlers', () => {
 
     describe('weeks and warnings (M1.10, D-144, D-145)', () => {
       const player = { revenue: 240, upkeep: 35, net: 205, buildings: 1 };
-      const full = { key: 'market_full:3:wheat', type: 'market_full', companyName: 'Trade Guild', worldName: 'Vivant',
+      const full = { key: 'market_full:3:wheat', type: 'market_full', companyName: 'Trade Guild', worldId: 3, worldName: 'Vivant',
         goodLabel: 'Wheat' };
       const weekly = [{
         companyName: 'Trade Guild', week: 1, sales: 12500, inputs: 3000, upkeep: 900, interest: 338, net: 8262,
@@ -1019,20 +1015,33 @@ describe('navigationHandlers', () => {
       test('a new warning prints once: with its day, or as part of the summary when a week ends', async () => {
         const alerts = [full];
         expect(linesOf(await waitDays(9, { 2: { alerts } }), 'alerts.market_full')).toEqual([
-          ['message:time.alerts.market_full', alerts[0]]
+          ['message:time.alerts.market_full', { worldName: 'Vivant', goods: 'Wheat', buildings: '' }]
         ]);
         mockContext.addMessage.mockClear();
         for (const day of [3, 7]) {
           mockContext.addMessage.mockClear();
           const reports = day === 7 ? { 7: { alerts, weekly } } : { [day]: { alerts }, 7: { weekly } };
           expect(linesOf(await waitDays(7, reports), 'alerts.market_full')).toEqual([
-            ['message:time.alerts.market_full', alerts[0]]
+            ['message:time.alerts.market_full', { worldName: 'Vivant', goods: 'Wheat', buildings: '' }]
           ]);
         }
       });
 
+      test('a world\'s warnings from different days of a long wait share one line; a short wait keeps each with its day', async () => {
+        const wheat = { ...full, key: 'market_full:3:wheat' };
+        const yeast = { ...full, key: 'market_full:3:yeast', goodLabel: 'Yeast' };
+        const reports = { 2: { alerts: [wheat] }, 4: { alerts: [yeast] } };
+        const quiet = [{ ...weekly[0], attention: [] }];
+        const goodsIn = calls => linesOf(calls, 'alerts.market_full').map(([, { goods }]) => goods);
+        expect(goodsIn(await waitDays(7, { ...reports, 7: { weekly: quiet } }))).toEqual(['Wheat and Yeast']);
+        mockContext.addMessage.mockClear();
+        expect(goodsIn(await waitDays(5, reports))).toEqual(['Wheat', 'Yeast']);
+        mockContext.addMessage.mockClear();
+        expect(goodsIn(await waitDays(7, { 7: { weekly: [{ ...weekly[0], attention: [wheat, yeast] }] } }))).toEqual(['Wheat and Yeast']);
+      });
+
       test('a warning that is over before its week ends still prints', async () => {
-        const over = { ...full, key: 'low_cash', type: 'low_cash' };
+        const over = { key: 'low_cash', type: 'low_cash', companyName: 'Trade Guild' };
         const calls = await waitDays(7, { 3: { alerts: [over] }, 7: { weekly } });
         expect(linesOf(calls, 'alerts.low_cash')).toHaveLength(1);
         expect(linesOf(calls, 'alerts.market_full')).toHaveLength(1);

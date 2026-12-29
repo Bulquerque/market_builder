@@ -9,7 +9,8 @@ const { DAYS_PER_WEEK } = require('../time/calendar');
 const { createBuildingPricer } = require('../companyValue');
 
 /**
- * What a company can be warned about. Each has a `time.alerts.*` and a `time.stop_reasons.*` message.
+ * What a company can be warned about. Each has a `time.alerts.*` and a `time.stop_reasons.*` message; the interface
+ * gathers a world's warnings into one line (`describeAlerts()`, app/gameHelpers.js).
  * @type {Readonly<Object<string, string>>}
  */
 const ALERT_TYPES = Object.freeze({

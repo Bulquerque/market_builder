@@ -26,7 +26,8 @@ All interface code lives in this directory tree.
 - **Time reports** (D-145), `_showTimeReport()` in `navigationHandlers.js`: an action result's `notices` are shown with
   `message:time.notices.<type>`. Under 7 days (`DAY_LINES_BELOW`), each day in `days` with buildings running prints a
   `time.day_summary` line. A day's `alerts` print as `time.alerts.<type>`, and `weekly` as `time.week_summary` followed by what
-  needs attention; a warning the summary will repeat isn't printed twice
+  needs attention; a warning the summary will repeat isn't printed twice. Show warnings through
+  `gameHelpers.describeAlerts(alerts)` everywhere: it gives one message a world, naming everything wrong there
 - **Estimates** (D-148): `window.buildingEstimate.showEstimate(element, request, ctx)` asks `get-building-estimate` and shows
   what a new building or a switch would change a day; a slow answer never replaces a newer one. The build menu and the
   economy window both use it. Don't work out a building's income anywhere else in the interface
@@ -82,7 +83,7 @@ All interface code lives in this directory tree.
 
 - Load HTML templates from `app/templates/` or `app/modals/` via shared helpers (`window.gameHelpers.loadTemplate()` in renderer modules)
 - Use available shared helpers in `app/gameHelpers.js`: `selectTab(root, tabName)` (tabs marked `role="tab"
-  data-tab`, panels `role="tabpanel" data-tab-panel`), `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `formatSigned(amount)` (a change with its sign), `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
+  data-tab`, panels `role="tabpanel" data-tab-panel`), `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `formatSigned(amount)` (a change with its sign), `formatList(names)` ('Wheat and Yeast'), `describeAlerts(alerts)`, `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
 - For new cross-module utility logic, add it to `app/gameHelpers.js` and export it via `window.gameHelpers` instead of duplicating per file
 - See Code Style: No HTML in JS rule
 - CSS files in `app/css/` (one per page + shared)

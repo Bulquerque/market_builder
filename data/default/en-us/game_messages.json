@@ -171,8 +171,9 @@
     "week_summary": "Week {week}, {companyName}: sales {sales} cr, goods bought {inputs} cr, upkeep {upkeep} cr, interest {interest} cr, net {net} cr.\nCash is {cash} cr ({cashChange} this week). Net worth is {netWorth} cr ({netWorthChange} this week).",
     "alerts": {
       "low_cash": "Cash is low: {companyName} has {cash} cr, less than {days} days of upkeep at {upkeep} cr a day.",
-      "cash_reserve": "{buildingLabel} on {worldName} stopped buying goods to keep the factory cash reserve. Add cash to {companyName}, or lower the reserve in the company window.",
-      "market_full": "The market on {worldName} is full of {goodLabel}, so your buildings there make less than they could."
+      "market_full": "{worldName} is full of {goods}. Production has been reduced.",
+      "cash_reserve": "{buildings} on {worldName} stopped buying goods to keep the cash reserve.",
+      "market_full_and_cash_reserve": "{worldName} is full of {goods}. Production has been reduced. {buildings} there stopped buying goods to keep the cash reserve."
     }
   },
   "passengers": {

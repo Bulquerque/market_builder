@@ -79,9 +79,9 @@
 
     const attentionList = document.getElementById('dashboard-attention');
     attentionList.replaceChildren();
-    for (const alert of dashboard.attention) {
+    for (const { messageKey, vars } of window.gameHelpers.describeAlerts(dashboard.attention)) {
       const item = document.createElement('li');
-      item.textContent = await resolveMessageText(`time.alerts.${alert.type}`, alert);
+      item.textContent = await resolveMessageText(messageKey, vars);
       attentionList.appendChild(item);
     }
     document.getElementById('dashboard-attention-none').classList.toggle('hidden', dashboard.attention.length > 0);
