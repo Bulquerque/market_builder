@@ -148,7 +148,66 @@
     });
   }
 
+  /**
+   * Format a change with its sign, such as a week's change in cash.
+   * @param {number} amount - Whole credits.
+   * @returns {string} '+1,234', '-28', or '0'.
+   * @example
+   * window.gameHelpers.formatSigned(1234); // '+1,234'
+   */
+  function formatSigned(amount) {
+    return Number(amount || 0).toLocaleString(undefined, { signDisplay: 'exceptZero' });
+  }
+
+  /**
+   * Join names into a phrase, in the page's language.
+   * @param {string[]} names - Names, already localized.
+   * @returns {string} 'Wheat', 'Wheat and Yeast', or 'Bread, Wheat, and Yeast'.
+   * @example
+   * window.gameHelpers.formatList(['Wheat', 'Yeast']); // 'Wheat and Yeast'
+   */
+  function formatList(names) {
+    return new Intl.ListFormat(document.documentElement.lang || 'en', { type: 'conjunction' }).format(names);
+  }
+
+  /**
+   * Turn company warnings into the messages to show: one for each world, naming everything wrong there, so a company
+   * with many worlds doesn't fill the screen. Used by the console and the company dashboard.
+   * @param {Object[]} alerts - From a day's report, a weekly summary or the dashboard: `{ key, type, ... }`.
+   * @returns {{messageKey: string, vars: Object}[]} In the order each world or company first appears.
+   * @example
+   * describeAlerts([
+   *   { key: 'market_full:3:wheat', type: 'market_full', worldId: 3, worldName: 'Elara', goodLabel: 'Wheat' },
+   *   { key: 'market_full:3:yeast', type: 'market_full', worldId: 3, worldName: 'Elara', goodLabel: 'Yeast' }
+   * ]); // [{ messageKey: 'time.alerts.market_full', vars: { worldName: 'Elara', goods: 'Wheat and Yeast', buildings: '' } }]
+   */
+  function describeAlerts(alerts) {
+    const groups = new Map();
+    for (const alert of alerts) {
+      const groupKey = alert.worldId ?? alert.key;
+      if (!groups.has(groupKey)) groups.set(groupKey, []);
+      groups.get(groupKey).push(alert);
+    }
+    return [...groups.values()].map((group) => {
+      const [first] = group;
+      if (first.worldId === undefined) {
+        return { messageKey: `time.alerts.${first.type}`, vars: first };
+      }
+      const labels = (type, field) => [...new Set(group.filter(alert => alert.type === type).map(alert => alert[field]))];
+      const goods = labels('market_full', 'goodLabel');
+      const buildings = labels('cash_reserve', 'buildingLabel');
+      const kinds = [goods.length > 0 && 'market_full', buildings.length > 0 && 'cash_reserve'].filter(Boolean);
+      return {
+        messageKey: `time.alerts.${kinds.join('_and_')}`,
+        vars: { worldName: first.worldName, goods: formatList(goods), buildings: formatList(buildings) }
+      };
+    });
+  }
+
   const api = {
+    formatSigned,
+    formatList,
+    describeAlerts,
     selectTab,
     resolveMessageText,
     calculateCargoMass,

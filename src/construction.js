@@ -9,7 +9,9 @@
 const { createConstructionPayment } = require('./economy/companyFinance');
 const { quotePurchase } = require('./pricing');
 const { maxPerWorld } = require('./buildings');
-const { buildingChoices, instanceRecipe, projectedMargin } = require('./economy/factories');
+const { buildingChoices, instanceRecipe, factoryRunsPerDay } = require('./economy/factories');
+const { companyCashReserve } = require('./economy/factoryTuning');
+const { isRetailCenter } = require('./economy/retail');
 const { experienceDays, describeExperience, switchedExperience } = require('./economy/factoryExperience');
 
 /**
@@ -312,17 +314,28 @@ function labelProducts(goodNames, goodsData) {
 }
 
 /**
+ * Runs a day as shown to the player.
+ * @param {number} runs - Unrounded runs.
+ * @returns {number} To a tenth.
+ * @example
+ * roundRuns(6.6000001); // 6.6
+ */
+function roundRuns(runs) {
+  return Math.round(runs * 10) / 10;
+}
+
+/**
  * Describe a Factory's recipes for the recipe picker (M2.3): each recipe's id (as `goodName`, the picker's value)
- * and label, with what one run uses and makes, the runs a day on this world, and the projected margin a day at
- * today's prices (`projectedMargin()`).
+ * and label, with what one run uses and makes and the runs a day on this world. What it would earn is asked for
+ * separately, as it takes longer (`estimateNewBuilding()`, src/economy/estimates.js).
  * @param {Object} world - Stellar object.
  * @param {string[]} recipeIds - From `buildingChoices()`.
  * @param {Object} buildingData - The Factory's definition.
  * @param {Object} recipes - recipes.json.
  * @param {Object} goodsData - Goods catalog.
  * @param {Object} internals - Parsed game_internals.json.
- * @returns {{goodName: string, label: string, recipe: {inputs: Object[], outputs: Object[], runsPerDay: number,
- *   perDay: number}}[]} Labelled recipes; `inputs` and `outputs` are `{ goodName, label, quantity }`.
+ * @returns {{goodName: string, label: string, recipe: {inputs: Object[], outputs: Object[], runsPerDay: number}}[]}
+ *   Labelled recipes; `inputs` and `outputs` are `{ goodName, label, quantity }`.
  * @example
  * labelRecipes(farmWorld, ['flour'], buildingsData.Factory, recipes, goodsData, internals)[0].recipe.runsPerDay; // 30
  */
@@ -340,35 +353,36 @@ function labelRecipes(world, recipeIds, buildingData, recipes, goodsData, intern
       recipe: {
         inputs: list(recipe.inputs),
         outputs: list(recipe.outputs),
-        ...projectedMargin(world, recipe, buildingData, goodsData, internals)
+        runsPerDay: roundRuns(factoryRunsPerDay(world, buildingData, recipe, internals))
       }
     };
   });
 }
 
 /**
- * What each recipe would do in one finished Factory (M2.6): its runs and projected margin a day with the experience
- * the Factory would have on that recipe, which a switch may cut (D-124).
+ * What each recipe would do in one finished Factory (M2.6): its runs a day with the experience the Factory would
+ * have on that recipe, which a switch may cut (D-124).
  * @param {Object} world - Stellar object.
  * @param {Object} instance - The Factory.
  * @param {string[]} recipeIds - From `buildingChoices()`.
  * @param {Object} buildingData - The Factory's definition.
  * @param {Object} recipes - recipes.json.
- * @param {Object} goodsData - Goods catalog.
  * @param {Object} internals - Parsed game_internals.json.
- * @returns {Object<string, {runsPerDay: number, perDay: number, stage: number, bonusPercent: number}>} By recipe id.
+ * @returns {Object<string, {runsPerDay: number, stage: number, bonusPercent: number}>} By recipe id.
  * @example
- * recipeOutlook(world, factory, ['chemicals', 'chemicalsFromGas'], buildingData, recipes, goodsData, internals)
+ * recipeOutlook(world, factory, ['chemicals', 'chemicalsFromGas'], buildingData, recipes, internals)
  *   .chemicalsFromGas.stage; // one less than the Factory's stage on chemicals
  */
-function recipeOutlook(world, instance, recipeIds, buildingData, recipes, goodsData, internals) {
+function recipeOutlook(world, instance, recipeIds, buildingData, recipes, internals) {
   return Object.fromEntries(recipeIds.map((recipeId) => {
     const after = recipeId === instance.product
       ? { experienceDays: experienceDays(instance) }
       : switchedExperience(instance, recipeId, recipes, internals);
     const { stage, bonusPercent } = describeExperience(after.experienceDays, internals);
     return [recipeId, {
-      ...projectedMargin(world, recipes[recipeId], buildingData, goodsData, internals, after), stage, bonusPercent
+      runsPerDay: roundRuns(factoryRunsPerDay(world, buildingData, recipes[recipeId], internals, after)),
+      stage,
+      bonusPercent
     }];
   }));
 }
@@ -385,7 +399,8 @@ function recipeOutlook(world, instance, recipeIds, buildingData, recipes, goodsD
  * @param {Object} [recipes={}] - recipes.json: a Factory's `products` are its recipes, each with a `recipe`
  *   description (`labelRecipes()`, M2.3).
  * @returns {Object[]} One option per supported type: `{ type, label, buildCost, goodsCost, goodsTotal,
- *   goodsImportTotal, image, data, products, count, maxPerWorld, canBuild, refusal, instances }`. `goodsTotal`
+ *   goodsImportTotal, image, data, products, count, maxPerWorld, earns, canBuild, refusal,
+ *   instances }`. `goodsTotal`
  *   is what the build-cost goods cost now (local market plus imports) and `goodsImportTotal` the imported part,
  *   both null only when a cost names an unknown good. `instances` are `{ id, number, product, built,
  *   ticksRemaining }`, numbered from 1 within the type; a finished Factory's also have `experience`
@@ -431,6 +446,8 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
           : labelProducts(choices, goodsData),
         count: ofType.length,
         maxPerWorld: maxPerWorld(buildingData),
+        // Whether it can earn, so the menu can ask for an estimate (M1.10, D-148)
+        earns: choices.length > 0 || isRetailCenter(buildingData),
         canBuild: refusal === null,
         refusal: refusal ? localize(getMessage, refusal.key, refusal.vars, refusal.fallback) : null,
         instances: ofType.map((entry, index) => ({
@@ -443,7 +460,7 @@ function getBuildOptions(world, buildingsData, goodsData = {}, internals = {}, g
           ticksRemaining: entry.built ? 0 : entry.ticksRemaining,
           ...(isFactory && entry.built ? {
             experience: describeExperience(experienceDays(entry), internals),
-            outlook: recipeOutlook(world, entry, choices, buildingData, recipes, goodsData, internals)
+            outlook: recipeOutlook(world, entry, choices, buildingData, recipes, internals)
           } : {})
         }))
       };
@@ -578,13 +595,36 @@ function buildBuildingAtCurrentObject(game, buildingType, product) {
 }
 
 /**
+ * Warn when a build would leave a company that buys goods for its buildings with less cash than its factory reserve,
+ * so its Factories and Retail Centers stop buying (D-110).
+ * @param {Object} game - The game.
+ * @param {Object} company - The company paying, or null.
+ * @param {Object} world - Where it builds.
+ * @param {string} buildingType - What it builds.
+ * @param {number} companyPays - Its part of the cost.
+ * @returns {{reserve: number, cashAfter: number}|null} Null when there is nothing to warn about.
+ * @example
+ * reserveWarning(game, company, world, 'Factory', 9400); // { reserve: 1000, cashAfter: 600 }
+ */
+function reserveWarning(game, company, world, buildingType, companyPays) {
+  if (!company) return null;
+  const buildingsData = game.getBuildingsData();
+  const buysGoods = type => Number(buildingsData[type]?.manufactorUnits) > 0 || isRetailCenter(buildingsData[type]);
+  const reserve = companyCashReserve(company, game.getInternals());
+  const cashAfter = company.getBalance() - companyPays;
+  const types = [buildingType, ...world.buildings.list().map(({ type }) => type)];
+  return cashAfter < reserve && types.some(buysGoods) ? { reserve, cashAfter } : null;
+}
+
+/**
  * What the confirmation window shows before a build at the player's current world (#70, D-139): every cost and who
  * pays. Changes nothing.
  * @param {Object} game - The game.
  * @param {{buildingType: string, product: (string|undefined)}} request - The build.
  * @returns {Object} `{ success: true, worldName, buildingType, buildingLabel, product, productLabel, goods,
- *   buildCredits, total, buildTicks, companyName, companyPays, playerPays, affordable, reason }` (`goods` lists each
- *   good's local and imported units and cost; `reason` says why it isn't affordable), or `{ success: false, reason }`.
+ *   buildCredits, total, buildTicks, companyName, companyPays, playerPays, reserveWarning, affordable, reason }`
+ *   (`goods` lists each good's local and imported units and cost; `reserveWarning` is `reserveWarning()`'s; `reason`
+ *   says why it isn't affordable), or `{ success: false, reason }`.
  * @example
  * const quote = quoteBuildAtCurrentObject(game, { buildingType: 'Farm', product: 'cotton' });
  */
@@ -603,6 +643,7 @@ function quoteBuildAtCurrentObject(game, { buildingType, product } = {}) {
   const company = findControllingCorporation(world, game.getPlayer(), game.getCorporations());
   const payment = buildPayment(game, company);
   const affordable = payment.availableCredits >= quoted.total;
+  const split = payment.split(quoted.total);
   const recipe = pricing.recipes[quoted.product];
   const made = recipe?.building === buildingType ? recipe : pricing.goodsData[quoted.product];
   return {
@@ -620,7 +661,8 @@ function quoteBuildAtCurrentObject(game, { buildingType, product } = {}) {
     total: quoted.total,
     buildTicks: quoted.ticks,
     companyName: company?.name ?? null,
-    ...payment.split(quoted.total),
+    ...split,
+    reserveWarning: affordable ? reserveWarning(game, company, world, buildingType, split.companyPays) : null,
     affordable,
     reason: affordable ? null : insufficientCredits(payment.getMessage, quoted.total, payment.availableCredits).reason
   };

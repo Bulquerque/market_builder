@@ -23,8 +23,8 @@
 const { REASONS } = require('./money');
 const { pricingContext, unitPrice, toWholeCredits, marketRoom } = require('../pricing');
 const { recipeRating, runsPerDay, recipeStage } = require('../recipes');
-const { buildingProducts, dailyUpkeepCredits, dailyUpkeepGoods } = require('./production');
-const { stockRoom, unitsThatFit, stockUnitValue } = require('./companyStock');
+const { buildingProducts, dailyUpkeepGoods } = require('./production');
+const { stockRoom, unitsThatFit } = require('./companyStock');
 const { goodMass } = require('../goods');
 const { splitWhole, tradeWithMarket } = require('./marketTrade');
 const { experienceFactor } = require('./factoryExperience');
@@ -276,8 +276,10 @@ function affordableRuns(world, recipe, target, budget, ctx) {
  * @param {Object} ctx - Day context with `company`, `money`, `goodsData`, `buildingsData`, `internals`.
  * @returns {{buildingId: number, buildingType: string, product: string, capacity: number, made: number,
  *   stocked: number, revenue: number, inputs: number, used: Object<string, number>,
- *   outputs: Object<string, number>, full: boolean}} Runs made of `capacity`, credits from sales and paid for
- *   inputs, units used and made by good id, units put into stock, and whether a market for an output ended full.
+ *   outputs: Object<string, number>, ownIn: Object<string, number>, ownOut: Object<string, number>, full: boolean,
+ *   fullGood: (string|null), cashShort: boolean}} Runs made of `capacity`, credits from sales and paid for inputs,
+ *   units used and made by good id, units taken from and put into the company's stock, whether a market for an
+ *   output ended full and for which, and whether the cash reserve (D-110) kept it from buying inputs the market had.
  * @example
  * runFactory(world, plan.factories[0], ctx); // { product: 'flour', capacity: 30, made: 30, revenue: 480, ... }
  */
@@ -285,16 +287,23 @@ function runFactory(world, entry, ctx) {
   const { instance, recipe } = entry;
   const company = ctx.company;
   const result = { buildingId: instance.id, buildingType: instance.type, product: instance.product,
-    capacity: entry.capacity, made: 0, stocked: 0, revenue: 0, inputs: 0, used: {}, outputs: {}, full: false };
+    capacity: entry.capacity, made: 0, stocked: 0, revenue: 0, inputs: 0, used: {}, outputs: {}, ownIn: {}, ownOut: {},
+    full: false, fullGood: null, cashShort: false };
+  const boughtUnits = {};
   let target = entry.planned;
   if (target <= 0) return result;
 
   if (world.marketState) {
     let budget = Math.max(0, company.getBalance() - companyCashReserve(company, ctx.internals));
-    target = affordableRuns(world, recipe, target, budget, ctx);
+    const planned = target;
+    target = affordableRuns(world, recipe, planned, budget, ctx);
+    result.cashShort = target < planned && target < affordableRuns(world, recipe, planned, Infinity, ctx);
     for (const [goodName, units] of Object.entries(inputShortfall(recipe, target, company, world.id))) {
       const bought = tradeWithMarket(world, goodName, units, 'buy', company, REASONS.FACTORY_INPUT, ctx, { budget });
-      if (bought.units > 0) company.addStock(world.id, goodName, bought.units);
+      if (bought.units > 0) {
+        company.addStock(world.id, goodName, bought.units);
+        boughtUnits[goodName] = bought.units;
+      }
       budget -= bought.credits;
       result.inputs += bought.credits;
     }
@@ -306,6 +315,8 @@ function runFactory(world, entry, ctx) {
   for (const [goodName, perRun] of Object.entries(recipe.inputs)) {
     company.removeStock(world.id, goodName, runs * perRun);
     result.used[goodName] = runs * perRun;
+    const fromStock = runs * perRun - (boughtUnits[goodName] || 0);
+    if (fromStock > 0) result.ownIn[goodName] = fromStock;
   }
   result.made = runs;
   world.buildings.addExperienceDay(instance.id);
@@ -328,45 +339,19 @@ function runFactory(world, entry, ctx) {
     }
     if (world.marketState) {
       const priceCtx = pricingContext(world, goodName, ctx.goodsData, ctx.internals);
-      result.full = result.full || marketRoom(priceCtx, world.getMarketStock(goodName), ctx.internals) === 0;
+      if (marketRoom(priceCtx, world.getMarketStock(goodName), ctx.internals) === 0) {
+        result.full = true;
+        result.fullGood ??= goodName;
+      }
     }
     stocked += units;
-    if (stocked > 0) company.addStock(world.id, goodName, stocked);
+    if (stocked > 0) {
+      company.addStock(world.id, goodName, stocked);
+      result.ownOut[goodName] = stocked;
+    }
     result.stocked += stocked;
   }
   return result;
-}
-
-/**
- * What a recipe would earn a day on a world at today's market prices, for the recipe picker: its runs a day ×
- * (outputs at what the market pays − inputs at what it charges), less the Factory's wages and energy. A world
- * without a market uses the goods' values. Own supply (D-61) isn't counted, so a chain on one world earns more.
- * @param {Object} world - Stellar object.
- * @param {Object} recipe - Recipe.
- * @param {Object} buildingData - The Factory's definition.
- * @param {Object} goodsData - Goods catalog.
- * @param {Object} [internals={}] - Parsed `game_internals.json`.
- * @param {Object|null} [instance=null] - The Factory, for its experience; a new one has none.
- * @returns {{runsPerDay: number, perDay: number}} Runs a day (to a tenth) and credits a day (rounded).
- * @example
- * projectedMargin(farmWorld, recipes.flour, buildingsData.Factory, goodsData, internals); // { runsPerDay: 6, perDay: 214 }
- */
-function projectedMargin(world, recipe, buildingData, goodsData, internals = {}, instance = null) {
-  const runs = factoryRunsPerDay(world, buildingData, recipe, internals, instance);
-  const buyPrice = (goodName) => {
-    const priceCtx = world?.marketState ? pricingContext(world, goodName, goodsData, internals) : null;
-    return priceCtx
-      ? toWholeCredits(unitPrice(world.getMarketStock(goodName), priceCtx, 'buy'), 'buy')
-      : Math.max(0, Math.floor(goodsData?.[goodName]?.value || 0));
-  };
-  const sum = (quantities, price) => Object.entries(quantities || {})
-    .reduce((total, [goodName, quantity]) => total + quantity * price(goodName), 0);
-  const perRun = sum(recipe.outputs, (goodName) => stockUnitValue(world, goodName, goodsData, internals)) -
-    sum(recipe.inputs, buyPrice);
-  return {
-    runsPerDay: Math.round(runs * 10) / 10,
-    perDay: Math.round(runs * perRun - dailyUpkeepCredits(buildingData, internals))
-  };
 }
 
 module.exports = {
@@ -381,6 +366,5 @@ module.exports = {
   marketTakes,
   planFactories,
   affordableRuns,
-  runFactory,
-  projectedMargin
+  runFactory
 };

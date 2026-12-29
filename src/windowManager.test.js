@@ -354,77 +354,23 @@ describe('windowManager IPC registration', () => {
     });
   });
 
-  test('handles company management flows', () => {
-    const corporation = {
-      name: 'Test Corp',
-      description: 'Old description',
-      setDividendRate: jest.fn(() => true),
-      issueShares: jest.fn(() => true),
-      getCompanyManagementState: jest.fn(() => ({ companyName: 'Test Corp' }))
-    };
-
-    const universe = {
-      systems: [{ id: 1, name: 'Alpha', connections: {} }],
-      stellarObjects: [{
-        id: 1,
-        owner: 'Test Corp',
-        setOwner: jest.fn(),
-        type: 'Station',
-        location: 1
-      }],
-      getStellarObjectTypeTotals: jest.fn(() => ({ Station: 1 })),
-      getStellarObjectTypeCountsBySystem: jest.fn(() => ({ 1: { Station: 1 } }))
-    };
-
-    const mockGame = createGameMock({
-      universe,
-      getCurrentLocationState: jest.fn(() => ({ locationId: 1 })),
-      getPlayerState: jest.fn(() => ({ name: 'Trader' })),
-      player: { getOwnedCorporations: jest.fn(() => [corporation]) },
-      corporations: [corporation]
-    });
-
-    const context = registerWithMocks();
-    initializeGame(context, universe, mockGame);
-
-    // The company window also gets what its factories keep back, the default until set (M2.3, D-110).
-    expect(context.handleHandlers['get-player-companies']()).toEqual([{ companyName: 'Test Corp', factoryCashReserve: 1000 }]);
-    expect(context.handleHandlers['get-company-management-state']({}, { companyName: 'Test Corp' }))
-      .toEqual({ companyName: 'Test Corp', factoryCashReserve: 1000 });
-
-    const updateResult = context.handleHandlers['update-company-profile']({}, {
-      currentName: 'Test Corp',
-      name: 'Renamed Corp',
-      description: '  New desc  '
-    });
-    expect(updateResult.success).toBe(true);
-    expect(universe.stellarObjects[0].setOwner).toHaveBeenCalledWith('Renamed Corp');
-
-    expect(context.handleHandlers['update-company-dividend-rate']({}, {
-      companyName: 'Renamed Corp',
-      dividendRate: '0.12'
-    }).success).toBe(true);
-
-    expect(context.handleHandlers['issue-company-shares']({}, {
-      companyName: 'Renamed Corp',
-      shares: '100'
-    }).success).toBe(true);
-
-    // Borrowing, repaying and transfer-to-company are registered here but tested with a real game in
-    // src/ipc/companyHandlers.test.js.
-    expect(context.handleHandlers['take-company-loan']).toEqual(expect.any(Function));
-    expect(context.handleHandlers['make-company-loan-payment']).toEqual(expect.any(Function));
-    expect(context.handleHandlers['transfer-to-company']).toEqual(expect.any(Function));
-    // advance-time is registered here and tested in src/ipc/timeHandlers.test.js.
-    expect(context.handleHandlers['advance-time']).toEqual(expect.any(Function));
-    expect(context.handleHandlers['set-building-product']).toEqual(expect.any(Function));
-    // The company stock channels are registered here and tested in src/ipc/stockHandlers.test.js (M2.2).
-    for (const channel of ['get-company-stock', 'set-stock-hold', 'load-company-stock', 'unload-to-company-stock']) {
-      expect(context.handleHandlers[channel]).toEqual(expect.any(Function));
+  test('registers every channel that lives in src/ipc/, where each is tested with a real game', () => {
+    const { handleHandlers } = registerWithMocks();
+    for (const channel of [
+      // companyHandlers.js
+      'get-player-companies', 'get-company-management-state', 'get-company-dashboard', 'update-company-profile',
+      'update-company-dividend-rate', 'issue-company-shares', 'get-company-worlds', 'transfer-to-company',
+      'borrow-from-bank', 'repay-bank', 'set-company-cash-reserve',
+      // economyHandlers.js
+      'get-economy-overview', 'get-world-economy', 'get-good-economy', 'get-building-estimate',
+      // stockHandlers.js
+      'get-company-stock', 'set-stock-hold', 'load-company-stock', 'unload-to-company-stock',
+      // timeHandlers.js
+      'advance-time'
+    ]) {
+      expect(handleHandlers[channel]).toEqual(expect.any(Function));
     }
-
-    expect(context.handleHandlers['update-company-profile']({}, { currentName: 'Missing' }))
-      .toEqual({ success: false });
+    expect(handleHandlers['set-building-product']).toEqual(expect.any(Function));
   });
 
   test('returns empty or failed company responses when game or company is unavailable', () => {
@@ -436,9 +382,9 @@ describe('windowManager IPC registration', () => {
       .toEqual({ success: false });
     expect(handleHandlers['issue-company-shares']({}, { companyName: 'Missing', shares: 10 }))
       .toEqual({ success: false });
-    expect(handleHandlers['take-company-loan']({}, { companyName: 'Missing', amount: 10 }))
+    expect(handleHandlers['borrow-from-bank']({}, { companyName: 'Missing', amount: 10 }))
       .toEqual({ success: false });
-    expect(handleHandlers['make-company-loan-payment']({}, { companyName: 'Missing', amount: 10 }))
+    expect(handleHandlers['repay-bank']({}, { companyName: 'Missing', amount: 10 }))
       .toEqual({ success: false });
     expect(handleHandlers['transfer-to-company']({}, { companyName: 'Missing', amount: 10 }))
       .toEqual({ success: false });
@@ -999,66 +945,6 @@ describe('windowManager IPC registration', () => {
       expect(mockGame.initializeGame).toHaveBeenCalledWith(expect.objectContaining({
         corporation: { name: 'Acme Hauling', description: 'Test corporation' }
       }));
-    });
-
-    /**
-     * Start a game whose player controls `Test Corp`, beside a rival `Rival Co`.
-     * @returns {Object} The registration context, the player's corporation, and its world.
-     */
-    function startGameWithRival() {
-      const corporation = {
-        name: 'Test Corp',
-        description: 'Old description',
-        getCompanyManagementState: jest.fn(function () { return { name: this.name }; })
-      };
-      const rival = { name: 'Rival Co', description: '' };
-      const world = { id: 1, owner: 'Test Corp', setOwner: jest.fn(), type: 'Planet', location: 1 };
-      const universe = {
-        systems: [],
-        stellarObjects: [world],
-        getStellarObjectTypeTotals: jest.fn(() => ({})),
-        getStellarObjectTypeCountsBySystem: jest.fn(() => ({}))
-      };
-      const mockGame = createGameMock({
-        universe,
-        player: { getOwnedCorporations: jest.fn(() => [corporation]) },
-        corporations: [corporation, rival]
-      });
-      const context = registerWithMocks();
-      initializeGame(context, universe, mockGame);
-      return { context, corporation, world };
-    }
-
-    test.each([
-      ['Independent', 'reserved', "A company can't be called Independent"],
-      [' rival co ', 'taken', 'Another company is already called rival co']
-    ])('a rename to %p is refused as %s and changes nothing', (name, reason, message) => {
-      const { context, corporation, world } = startGameWithRival();
-
-      const result = context.handleHandlers['update-company-profile']({}, {
-        currentName: 'Test Corp',
-        name,
-        description: 'New description'
-      });
-
-      expect(result).toEqual({ success: false, reason, message });
-      expect(corporation.name).toBe('Test Corp');
-      expect(corporation.description).toBe('Old description');
-      expect(world.setOwner).not.toHaveBeenCalled();
-    });
-
-    test('a rename can change only the case of the company\'s own name, and its worlds follow', () => {
-      const { context, corporation, world } = startGameWithRival();
-
-      const result = context.handleHandlers['update-company-profile']({}, {
-        currentName: 'Test Corp',
-        name: 'TEST CORP'
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.company).toEqual({ name: 'TEST CORP', factoryCashReserve: 1000 });
-      expect(corporation.name).toBe('TEST CORP');
-      expect(world.setOwner).toHaveBeenCalledWith('TEST CORP');
     });
   });
 });

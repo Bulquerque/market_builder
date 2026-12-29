@@ -30,7 +30,7 @@ When in doubt about the best solution or request details ask. Propose potential 
 
 ## Architecture Overview
 
-`app/`, `src/`, and `data/` each have their own `CLAUDE.md` with module-level detail (class responsibilities, data shapes, shared-helper inventories) that this file does not restate. Read the nested file for the directory you're working in alongside this one.
+`app/`, `src/`, `src/ipc/`, and `data/` each have their own `CLAUDE.md` with module-level detail (class responsibilities, data shapes, shared-helper inventories) that this file does not restate. Read the nested file for the directory you're working in alongside this one.
 
 ### Process Model (Electron-specific)
 
@@ -44,7 +44,7 @@ This is a **multi-process Electron app** with strict security boundaries:
 
 2. **Window Manager Module** (`src/windowManager.js`) - Main-process IPC registration
 
-- Owns all `ipcMain.on()` and `ipcMain.handle()` registrations
+- Registers every `ipcMain.on()` and `ipcMain.handle()`; new channels go in `src/ipc/` by feature (see `src/ipc/CLAUDE.md`)
 - Contains IPC-specific game/session state for universe and active game setup flow
 - Handles routing between renderer IPC calls and main-process game logic
 
@@ -60,7 +60,7 @@ This is a **multi-process Electron app** with strict security boundaries:
 - Pattern: renderer calls `window.api.send()` or `window.api.invoke()`
 - **Critical**: When adding new IPC, update THREE places:
   1. preload.js validChannels array
-  2. src/windowManager.js ipcMain handler (use `ipcMain.on` for send, `ipcMain.handle` for invoke)
+  2. A handler in `src/ipc/` (or `src/windowManager.js` for a group not moved yet; use `ipcMain.on` for send, `ipcMain.handle` for invoke)
   3. renderer JS file calling the API
 
 ### Game Code Structure
@@ -111,7 +111,7 @@ This is a **multi-process Electron app** with strict security boundaries:
 ### Debugging IPC Issues
 
 1. Check `app/preload.js` - Is channel whitelisted in both `send`/`invoke` validChannels AND `receive`?
-2. Check `src/windowManager.js` - Is there a matching `ipcMain.on()` or `ipcMain.handle()`?
+2. Check `src/ipc/` and `src/windowManager.js` - Is there a matching `ipcMain.on()` or `ipcMain.handle()`?
 3. Check renderer - Using correct API? `window.api.send()` (fire-and-forget) vs `window.api.invoke()` (returns Promise)
    - For `window.api.invoke()` calls, always wrap in `try/catch` and surface failures to users via an `addMessage('message:...')` call using an existing error message key where one fits the failure (for example `save_load.load_dialog_error` for save/load failures). No generic `error.*` namespace exists in `game_messages.json` yet — if no existing key fits, add one following the "No hardcoded UI strings" convention below rather than hardcoding text. Do not silently swallow IPC errors.
 
@@ -248,7 +248,7 @@ See also Code Style Section above.
 ## Key Files Reference
 
 - `main.js` - Electron main process bootstrap, window creation, and security setup
-- `src/windowManager.js` - Centralized IPC listener/handler registration for renderer ↔ main communication
+- `src/windowManager.js` - IPC registration for renderer ↔ main communication, with the handlers by feature in `src/ipc/`
 - `app/preload.js` - IPC whitelist and bridge
 - `src/game.js` - Core game logic and player state
 - `src/trader.js` - Shared base class for `Player`/`NPC`; always use its methods (`addCargo()`, `removeCargo()`, etc.) instead of direct property mutation — see `src/CLAUDE.md`

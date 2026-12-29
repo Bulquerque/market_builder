@@ -33,33 +33,24 @@
     await _ctx.loadModal(companyManagementTitle, './modals/company-management.html', async () => {
       let selectedCompanyName = companyName;
 
+      document.querySelector('.modal-content')?.classList.add('wide');
+      const tabsRoot = document.getElementById('modal-body');
+      const setActiveTab = tabName => window.gameHelpers.selectTab(tabsRoot, tabName);
+
       /**
-       * Switch the active company tab.
-       * TODO(M2.4): move to window.gameHelpers.selectTab() (data-tab / data-tab-panel markup), as the Owner
-       * Stockpile's tabs do; kept here to leave this modal's markup and keyboard handling untouched.
-       * @param {string} tabName - Tab name key.
+       * Fill the Dashboard tab (M1.10), or say it couldn't be loaded.
+       * @returns {Promise<void>}
        */
-      function setActiveTab(tabName) {
-        const tabNames = ['profile', 'worlds', 'finance', 'loans'];
-
-        tabNames.forEach((name) => {
-          const tabButton = document.getElementById(`company-tab-${name}`);
-          const tabContent = document.getElementById(`company-tab-content-${name}`);
-
-          if (tabButton) {
-            const isActiveTab = name === tabName;
-            tabButton.setAttribute('aria-selected', isActiveTab ? 'true' : 'false');
-            tabButton.setAttribute('tabindex', isActiveTab ? '0' : '-1');
-          }
-
-          if (tabContent) {
-            if (name === tabName) {
-              tabContent.classList.remove('hidden');
-            } else {
-              tabContent.classList.add('hidden');
-            }
-          }
-        });
+      async function renderDashboard() {
+        try {
+          const dashboard = await _ctx.api.invoke('get-company-dashboard', { companyName: selectedCompanyName });
+          if (!dashboard?.success) throw new Error('No dashboard for this company');
+          await window.companyDashboard.render(dashboard, _ctx.resolveMessageText);
+        } catch (error) {
+          window.gameHelpers.logClientError('Error loading the company dashboard:', error);
+          const line = document.getElementById('dashboard-average');
+          if (line) line.textContent = await _ctx.resolveMessageText('company_dashboard.load_error');
+        }
       }
 
       /**
@@ -151,7 +142,7 @@
        * await renderCredit(companyState.credit);
        */
       async function renderCredit(credit) {
-        document.getElementById('company-loan-actions')?.classList.toggle('hidden', !(credit?.debt > 0));
+        document.getElementById('company-repay-actions')?.classList.toggle('hidden', !(credit?.debt > 0));
         if (!credit) {
           return;
         }
@@ -272,6 +263,7 @@
           companyDividendRateInput.value = String(companyState.dividendRate);
         }
 
+        await renderDashboard();
         await renderWorlds();
         await renderFleetList(companyState.ships || []);
         await renderCredit(companyState.credit);
@@ -418,27 +410,27 @@
         });
       }
 
-      const takeCompanyLoanBtn = document.getElementById('take-company-loan-btn');
-      if (takeCompanyLoanBtn) {
-        takeCompanyLoanBtn.addEventListener('click', async () => {
-          const companyLoanAmountInput = document.getElementById('company-loan-amount-input');
-          await runMoneyAction('take-company-loan', {
-            amount: companyLoanAmountInput ? companyLoanAmountInput.value : ''
+      const borrowBtn = document.getElementById('company-borrow-btn');
+      if (borrowBtn) {
+        borrowBtn.addEventListener('click', async () => {
+          const borrowInput = document.getElementById('company-borrow-amount-input');
+          await runMoneyAction('borrow-from-bank', {
+            amount: borrowInput ? borrowInput.value : ''
           });
         });
       }
 
-      document.getElementById('repay-company-loan-btn')?.addEventListener('click', async () => {
+      document.getElementById('company-repay-btn')?.addEventListener('click', async () => {
         const repayInput = document.getElementById('company-repay-amount-input');
-        await runMoneyAction('make-company-loan-payment', { amount: repayInput ? repayInput.value : '' });
+        await runMoneyAction('repay-bank', { amount: repayInput ? repayInput.value : '' });
       });
 
-      document.getElementById('pay-off-company-loan-btn')?.addEventListener('click', async () => {
+      document.getElementById('company-pay-off-btn')?.addEventListener('click', async () => {
         // The main process pays whatever is owed, so a stale figure on screen can't underpay.
-        await runMoneyAction('make-company-loan-payment', { payOff: true });
+        await runMoneyAction('repay-bank', { payOff: true });
       });
 
-      setActiveTab('profile');
+      setActiveTab('dashboard');
       await refreshCompanyState();
     });
   }

@@ -45,6 +45,7 @@ const {
 const { splitWhole, tradeWithMarket } = require('./marketTrade');
 const { planFactories, runFactory, factoryInputGoods } = require('./factories');
 const { planRetail, runRetail } = require('./retail');
+const { valueTransfers } = require('./transferValues');
 
 /** Used when `game_internals.json` has no `drift` block. Keep in step with that file. */
 const DEFAULT_DRIFT_TUNING = Object.freeze({ rate: 0.25 });
@@ -185,8 +186,7 @@ function produce(world, buildingData, instance, ctx, need = {}) {
 function unitsMadeToday(results) {
   const made = {};
   for (const result of results.values()) {
-    const outputs = result.outputs || (result.product && result.made > 0 ? { [result.product]: result.made } : {});
-    for (const [goodName, units] of Object.entries(outputs)) {
+    for (const [goodName, units] of Object.entries(result.outputs || {})) {
       made[goodName] = (made[goodName] || 0) + units;
     }
   }
@@ -224,8 +224,10 @@ function runBuildings(world, ctx, retailPlan = { centers: [], total: {} }) {
     const buildingData = ctx.buildingsData?.[instance.type];
     if (!buildingData || !isProducer(buildingData)) continue;
     const output = produce(world, buildingData, instance, ctx, plan.need);
-    results.set(instance.id, { product: output.product, capacity: output.capacity, made: output.made,
-      supplied: output.supplied, stocked: output.stocked, revenue: output.revenue, full: output.full });
+    const { product, made, stocked } = output;
+    results.set(instance.id, { product, capacity: output.capacity, made, supplied: output.supplied, stocked,
+      revenue: output.revenue, full: output.full, fullGood: output.full ? product : null,
+      outputs: made > 0 ? { [product]: made } : {}, ownOut: stocked > 0 ? { [product]: stocked } : {} });
     shares.set(instance.id, output.share);
   }
   for (const entry of plan.factories) {
@@ -238,7 +240,8 @@ function runBuildings(world, ctx, retailPlan = { centers: [], total: {} }) {
     retail.centers.forEach((center, index) => {
       const capacity = Object.values(retailPlan.centers[index].capacity).reduce((sum, units) => sum + units, 0);
       results.set(center.buildingId, { capacity, made: Object.values(center.sold).reduce((sum, units) => sum + units, 0),
-        revenue: center.revenue, inputs: center.cost, sold: center.sold });
+        revenue: center.revenue, inputs: center.cost, sold: center.sold, ownIn: center.fromStock,
+        cashShort: center.cashShort });
     });
   }
 
@@ -246,7 +249,8 @@ function runBuildings(world, ctx, retailPlan = { centers: [], total: {} }) {
     const buildingData = ctx.buildingsData?.[instance.type];
     if (!buildingData) continue;
     const result = { buildingId: instance.id, buildingType: instance.type, product: null, capacity: 0, made: 0,
-      stocked: 0, revenue: 0, inputs: 0, upkeep: 0, full: false, ...results.get(instance.id) };
+      stocked: 0, revenue: 0, inputs: 0, upkeep: 0, full: false, fullGood: null, cashShort: false,
+      outputs: {}, ownOut: {}, ownIn: {}, ...results.get(instance.id) };
 
     const wages = dailyUpkeepCredits(buildingData, ctx.internals);
     if (wages > 0) {
@@ -256,12 +260,14 @@ function runBuildings(world, ctx, retailPlan = { centers: [], total: {} }) {
       shares.get(instance.id) ?? 1);
     world.buildings.setCarries(instance.id, { upkeepCarry: goods.upkeepCarry });
     result.upkeep = wages + goods.cost;
+    result.ownUpkeep = goods.fromStock;
 
     revenue += result.revenue;
     upkeep += result.upkeep;
     inputs += result.inputs;
     production.push(result);
   }
+  valueTransfers(world, production, ctx);
   return { production, revenue, productionSales, upkeep, inputs, retail };
 }
 
@@ -386,14 +392,17 @@ function drift(world, ctx) {
  * @param {Object} ctx - Day context: `{ money, galaxy, company, goodsData, buildingsData, recipes, internals }`,
  *   where company is the world's owner or null for an Independent world.
  * @returns {{worldId: number, worldName: string, owner: string, production: Object[],
- *   stockSold: Object<string, number>, revenue: number, productionSales: number, upkeep: number, inputs: number,
+ *   stockSold: Object<string, number>, stockRevenue: number, revenue: number, productionSales: number,
+ *   upkeep: number, inputs: number,
  *   retail: {sold: Object<string, number>, revenue: number, cost: number}, consumed: Object<string, number>,
  *   shortages: Object<string, number>, drift: {bought: number}}} What happened, for the day's report. `revenue`
  *   is every sale, stock and retail included; `productionSales` is only today's output sold, into the market or
  *   by a Retail Center, the measure money growth uses (D-99, D-117), so goods hauled in and sold from stock earn
  *   the world no new money. `inputs` is what the company paid the market for goods: factory inputs (M2.3) and
  *   goods its Retail Centers resell (M2.4); the company's day is revenue − upkeep − inputs. `consumed` is what
- *   built-in retail took from the market.
+ *   built-in retail took from the market. `stockRevenue` is the part of `revenue` from stock no building sold today.
+ *   Each `production` entry's `net` counts goods passed between the company's buildings (`transferValues.js`, D-147);
+ *   the nets add up to `revenue` − `stockRevenue` − `upkeep` − `inputs`.
  * @example
  * const summary = runWorldDay(world, ctx);
  */
@@ -416,6 +425,7 @@ function runWorldDay(world, ctx) {
     owner: world.owner,
     production: buildings.production,
     stockSold: stockSale.sold,
+    stockRevenue: stockSale.revenue,
     revenue: buildings.revenue + stockSale.revenue,
     productionSales: buildings.productionSales,
     upkeep: buildings.upkeep,

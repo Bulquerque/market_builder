@@ -11,7 +11,7 @@ All interface code lives in this directory tree.
   - Static labels in `game.html` use `data-message`, filled at startup; the clock shows the day of the
     week, the week and the tick of the day, counted from 1
   - Console for messages (uses template system)
-  - Modals: player status, corporation status, jump planner, universe map (in `modalManager.js`); company management (`companyModal.js`); build menu (`buildingsModal.js`) and its confirmation (`buildConfirmModal.js`, M1.8); trade (`tradeModal.js`); company stock (`stockModal.js`, M2.2)
+  - Modals: player status, corporation status, jump planner, universe map (in `modalManager.js`); company management (`companyModal.js`, its Dashboard tab in `companyDashboard.js`); world economy (`economyModal.js`, M1.10); build menu (`buildingsModal.js`) and its confirmation (`buildConfirmModal.js`, M1.8); trade (`tradeModal.js`); company stock (`stockModal.js`, M2.2)
 - **images** - This is for universal game images, like the logo. These images cannot be overridden by the data directory content.
 
 ## Shared patterns
@@ -23,9 +23,14 @@ All interface code lives in this directory tree.
 - **One listener per result channel**: `window.api.receive()` adds a listener on every call and there is no
   way to remove one, so register each channel once in `init()`. A flow that needs a result (the jump
   sequence) waits through state the single listener checks, never a new `receive()`
-- **Time reports**: an action result's `notices` are shown with `message:time.notices.<type>`, then one
-  `time.day_summary` line for each day in `days` on which the player has buildings running (D-52); see
-  `_showTimeReport()` in `navigationHandlers.js`
+- **Time reports** (D-145), `_showTimeReport()` in `navigationHandlers.js`: an action result's `notices` are shown with
+  `message:time.notices.<type>`. Under 7 days (`DAY_LINES_BELOW`), each day in `days` with buildings running prints a
+  `time.day_summary` line. A day's `alerts` print as `time.alerts.<type>`, and `weekly` as `time.week_summary` followed by what
+  needs attention; a warning the summary will repeat isn't printed twice. Show warnings through
+  `gameHelpers.describeAlerts(alerts)` everywhere: it gives one message a world, naming everything wrong there
+- **Estimates** (D-148): `window.buildingEstimate.showEstimate(element, request, ctx)` asks `get-building-estimate` and shows
+  what a new building or a switch would change a day; a slow answer never replaces a newer one. The build menu and the
+  economy window both use it. Don't work out a building's income anywhere else in the interface
 - **Build menu** (D-50, D-60, D-72), `buildingsModal.js`, offered only in port at the player's own world: the modal shows the world's `buildingSlots`; each type its count against
   `maxPerWorld`, one row per building of the type (`createInstanceRow()`, `templates/building-instance.html`)
   with its own crop picker, and `fillProductPicker()` for what a new one makes. Build opens the
@@ -41,21 +46,22 @@ All interface code lives in this directory tree.
     `templates/company-world.html`) with their distance. View only: don't add actions on a world the player isn't at
     (D-136). It took the place of the Trade Routes placeholder; P1 marks routes on these worlds
   - **Recipes (M2.3):** a Factory's `products` are its recipes, each with a `recipe` description (`inputs`,
-    `outputs`, `runsPerDay`, `perDay`). `isRecipePicker()` spots them; the pickers are relabelled Recipe and
+    `outputs`, `runsPerDay`). `isRecipePicker()` spots them; the pickers are relabelled Recipe and
     `showRecipeDetails()` writes `construction.menu.recipe_details` into `.building-recipe-details` (new) or
     `.building-instance-recipe` (each Factory), following the selected option. A Factory with no recipe (built
     before M2.3) says `construction.menu.no_recipe`; Switch sets one through `set-building-product`
-  - **Factory experience (M2.6):** a finished Factory's instance carries `experience` and `outlook` (its own runs,
-    margin and stage by recipe, used for its recipe details). `showExperience()` writes
+  - **Factory experience (M2.6):** a finished Factory's instance carries `experience` and `outlook` (its own runs
+    and stage by recipe, used for its recipe details). `showExperience()` writes
     `construction.menu.experience` (or `experience_top`) into `.building-instance-experience`, adding
     `experience_switch` while the picked recipe would drop a stage
   - **Company cash reserve (M2.3, D-110):** the company window's Finance tab has a Factory Cash Reserve field
     filled from `factoryCashReserve` in the company state; Set Reserve invokes `set-company-cash-reserve`
     through `runMoneyAction()`
   - **Credit tab (M1.9):** `renderCredit()` fills it from `credit` in the company state (owed, limit, available, rating,
-    weekly rate and interest). Borrow invokes `take-company-loan`; Repay and Pay Off in Full, shown only while something
-    is owed, invoke `make-company-loan-payment` with `amount` or `payOff: true`. The week's interest prints as
-    `time.interest_paid` after that day's summary line
+    weekly rate and interest). Borrow invokes `borrow-from-bank`; Repay and Pay Off in Full, shown only while something
+    is owed, invoke `repay-bank` with `amount` or `payOff: true`. The week's interest is part of the weekly summary
+  - **Dashboard tab (M1.10):** the first tab, filled by `companyDashboard.render()` from `get-company-dashboard` on every
+    refresh. The dividend and share controls sit in `#company-shares-section`, hidden until the stock market (D-149, #11)
   - Layout: Switch sits on its building's row beside the picker, and Build on the new building's picker line
     (`.building-new`); both are narrower than `.action-btn`'s full width
   - **Retail Center (M2.4):** a building's `retail` share shows in its benefits line
@@ -77,7 +83,7 @@ All interface code lives in this directory tree.
 
 - Load HTML templates from `app/templates/` or `app/modals/` via shared helpers (`window.gameHelpers.loadTemplate()` in renderer modules)
 - Use available shared helpers in `app/gameHelpers.js`: `selectTab(root, tabName)` (tabs marked `role="tab"
-  data-tab`, panels `role="tabpanel" data-tab-panel`; `companyModal.js` still has its own, see debt), `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
+  data-tab`, panels `role="tabpanel" data-tab-panel`), `resolveMessageText(messageKey, vars, fallback)`, `loadTemplate(templatePath)`, `calculateCargoMass(cargo, goodsData)`, `calculateHoldMass(playerState, goodsData)` (own plus company cargo), `formatSigned(amount)` (a change with its sign), `formatList(names)` ('Wheat and Yeast'), `describeAlerts(alerts)`, `replaceMessageVariables(message, vars)`, `applyMessageLabels(root, resolveMessageText)`, `logClientError(message, error)`. A page outside the game window loads `../shared/messageUtils.js` and `gameHelpers.js` before its own script (see `new_game.html`)
 - For new cross-module utility logic, add it to `app/gameHelpers.js` and export it via `window.gameHelpers` instead of duplicating per file
 - See Code Style: No HTML in JS rule
 - CSS files in `app/css/` (one per page + shared)

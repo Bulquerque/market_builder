@@ -596,6 +596,7 @@ document.addEventListener(
 
     playerStatusBtn.addEventListener('click', () => window.modalManager.openPlayerStatusModal());
     universeMapBtn.addEventListener('click', () => window.modalManager.openUniverseMapModal());
+    document.getElementById('economy-btn')?.addEventListener('click', () => window.modalManager.openEconomyModal());
     jumpPlannerBtn.addEventListener('click', () => window.modalManager.openJumpPlanner());
 
     gameSettingsBtn.addEventListener('click', () => {

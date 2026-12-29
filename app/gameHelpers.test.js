@@ -6,8 +6,12 @@ const {
   logClientError,
   applyMessageLabels,
   resolveMessageText,
-  selectTab
+  selectTab,
+  formatSigned,
+  formatList,
+  describeAlerts
 } = require('./gameHelpers');
+const { createMessageResolver } = require('./testFixtures');
 
 describe('gameHelpers', () => {
   describe('calculateCargoMass', () => {
@@ -213,6 +217,54 @@ describe('gameHelpers', () => {
 
       await expect(resolveMessageText('new_game.generate', {}, 'fallback')).resolves.toBe('fallback');
       expect(window.logger.error).toHaveBeenCalledWith('Error resolving message text:', expect.any(Error));
+    });
+  });
+
+  test('formatSigned shows a change with its sign, and nothing as 0', () => {
+    expect([1234, -28, 0, undefined].map(formatSigned)).toEqual(['+1,234', '-28', '0', '0']);
+  });
+
+  test('formatList joins names as a sentence would', () => {
+    expect([[], ['Wheat'], ['Wheat', 'Yeast'], ['Bread', 'Wheat', 'Yeast']].map(formatList))
+      .toEqual(['', 'Wheat', 'Wheat and Yeast', 'Bread, Wheat, and Yeast']);
+  });
+
+  describe('describeAlerts', () => {
+    const full = (worldId, worldName, goodLabel) =>
+      ({ key: `market_full:${worldId}:${goodLabel}`, type: 'market_full', worldId, worldName, goodLabel });
+    const short = (worldId, worldName, buildingLabel) =>
+      ({ key: `cash_reserve:${worldId}:${buildingLabel}`, type: 'cash_reserve', worldId, worldName, buildingLabel });
+    const lowCash = { key: 'low_cash', type: 'low_cash', companyName: 'Acme', cash: '120', upkeep: '80', days: 7 };
+
+    /**
+     * The text the player sees for some alerts, from the real messages.
+     * @param {Object[]} alerts - Alerts.
+     * @returns {Promise<string[]>} One text a message.
+     */
+    async function textsFor(alerts) {
+      const { resolve, missingKeys } = createMessageResolver();
+      const texts = await Promise.all(describeAlerts(alerts).map(({ messageKey, vars }) => resolve(messageKey, vars)));
+      expect(missingKeys).toEqual([]);
+      return texts;
+    }
+
+    test('gathers a world\'s warnings into one line, and keeps worlds and companies apart', async () => {
+      expect(await textsFor([
+        full(3, 'Elara', 'Wheat'), lowCash, full(5, 'Vivant', 'Cotton'), full(3, 'Elara', 'Yeast'),
+        short(5, 'Vivant', 'Factory'), short(5, 'Vivant', 'Retail Center'), short(7, 'Terra', 'Factory')
+      ])).toEqual([
+        'Elara is full of Wheat and Yeast. Production has been reduced.',
+        'Cash is low: Acme has 120 cr, less than 7 days of upkeep at 80 cr a day.',
+        'Vivant is full of Cotton. Production has been reduced. ' +
+          'Factory and Retail Center there stopped buying goods to keep the cash reserve.',
+        'Factory on Terra stopped buying goods to keep the cash reserve.'
+      ]);
+    });
+
+    test('names a good once, tells worlds with the same name apart, and gives nothing for no alerts', () => {
+      expect(describeAlerts([full(3, 'Elara', 'Wheat'), full(3, 'Elara', 'Wheat')])[0].vars.goods).toBe('Wheat');
+      expect(describeAlerts([full(3, 'Elara', 'Wheat'), full(4, 'Elara', 'Yeast')])).toHaveLength(2);
+      expect(describeAlerts([])).toEqual([]);
     });
   });
 

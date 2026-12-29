@@ -20,6 +20,7 @@ const {
 } = require('./calendar');
 // Called through the module object so tests can observe the cycle with jest.spyOn.
 const dailyCycle = require('./dailyCycle');
+const { ALERT_TYPES } = require('../economy/companyReports');
 
 /**
  * Games whose clock is advancing right now; the re-entrancy guard.
@@ -45,9 +46,22 @@ const ADVANCE_MODES = Object.freeze({
 });
 
 /**
- * What stops "until something happens", checked in order after each day. Later milestones add theirs:
- * cash below 7 days of upkeep (M1.4), a seizure (M2), a rival acquisition (M3).
- * Each `test` receives that day's `{ notices, days }`.
+ * A stop condition for a warning the day raised for the first time (src/economy/companyReports.js, D-144).
+ * @param {string} type - One of ALERT_TYPES, also the stop reason.
+ * @returns {{reason: string, test: Function}} The condition.
+ * @example
+ * stopOnAlert('low_cash');
+ */
+function stopOnAlert(type) {
+  return {
+    reason: type,
+    test: (step) => step.days.some((report) => (report.alerts || []).some((alert) => alert.type === type))
+  };
+}
+
+/**
+ * What stops "until something happens", checked in order after each day. Later milestones add theirs: a seizure
+ * (M3.2), a rival acquisition (M4.1). Each `test` receives that day's `{ notices, days }`.
  * @type {ReadonlyArray<{reason: string, test: Function}>}
  */
 const STOP_CONDITIONS = Object.freeze([
@@ -55,6 +69,9 @@ const STOP_CONDITIONS = Object.freeze([
     reason: 'construction_complete',
     test: (step) => step.notices.some((notice) => notice.type === NOTICE_TYPES.CONSTRUCTION_COMPLETE)
   },
+  stopOnAlert(ALERT_TYPES.LOW_CASH),
+  stopOnAlert(ALERT_TYPES.CASH_RESERVE),
+  stopOnAlert(ALERT_TYPES.MARKET_FULL),
   {
     reason: 'week_end',
     test: (step) => step.days.some((report) => report.weekEnded)

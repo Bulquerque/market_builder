@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Game } = require('./game');
+const { getHomeWorldSummary } = require('./companyWorlds');
 const { Player } = require('./player');
 const { NPC } = require('./npc');
 const { createTestPlayerData, createTestSettings, createTestUniverse, giveCredits, createTestGame } = require('./testFixtures');
@@ -216,8 +217,8 @@ describe('Game Module', () => {
         systemId: 3,
         systemName: 'Gamma'
       });
-      expect(testGame.getHomeWorldSummary(null)).toBeNull();
-      expect(testGame.getHomeWorldSummary({ getHomeWorldId: () => 99 })).toBeNull();
+      expect(getHomeWorldSummary(testGame, null)).toBeNull();
+      expect(getHomeWorldSummary(testGame, { getHomeWorldId: () => 99 })).toBeNull();
     });
 
     test('ignores company cash sent by the renderer', () => {

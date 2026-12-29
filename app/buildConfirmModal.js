@@ -145,6 +145,14 @@
       if (quote.affordable) {
         await renderPayers(quote, resolveMessageText);
       }
+      // Below the reserve, Factories and Retail Centers stop buying (D-110)
+      showLine('build-confirm-reserve', quote.reserveWarning
+        ? await resolveMessageText('construction.confirm.reserve_warning', {
+          companyName: quote.companyName,
+          cashAfter: formatCredits(quote.reserveWarning.cashAfter),
+          reserve: formatCredits(quote.reserveWarning.reserve)
+        })
+        : null);
       document.getElementById('build-confirm-timing').textContent = await resolveMessageText(
         'construction.confirm.timing', { ticks: quote.buildTicks });
 

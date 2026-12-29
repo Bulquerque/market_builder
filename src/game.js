@@ -17,6 +17,8 @@ const { createGameMoney, assertGameMoney, getMoneyHolders, auditMoney } = requir
 const { openBooks } = require('./economy/openBooks');
 const { createStockPricer } = require('./economy/companyStock');
 const { createBuildingPricer } = require('./companyValue');
+const { getHomeWorldSummary } = require('./companyWorlds');
+const { openLedgers } = require('./economy/companyReports');
 
 const logger = createLogger('Game');
 
@@ -502,6 +504,9 @@ class Game {
 
     // Subscribe all stellar objects to tick events for automatic updates
     this.subscribeStellarObjectsToTicks();
+
+    // What the first weekly summary measures change against, now everything has a price
+    openLedgers(this);
   }
 
   /**
@@ -767,31 +772,8 @@ class Game {
         stellarObjects: player.corporation?.stellarObjects || [],
         cashReserves: player.corporation?.cashReserves || 0,
         totalCashReserves: player.corporation?.getTotalCashReserves?.() || 0,
-        homeWorld: this.getHomeWorldSummary(player.corporation)
+        homeWorld: getHomeWorldSummary(this, player.corporation)
       }
-    };
-  }
-
-  /**
-   * Describe a company's home world for the interface.
-   * @param {Object} [corporation] - Company whose home world to describe.
-   * @returns {{id: number, name: string, systemId: number, systemName: string}|null} The home world, or null
-   *   when the company has none.
-   * @example
-   * const home = game.getHomeWorldSummary(game.getPlayer().corporation);
-   */
-  getHomeWorldSummary(corporation) {
-    const homeWorldId = corporation?.getHomeWorldId?.();
-    const homeWorld = homeWorldId === null || homeWorldId === undefined ? null : this.findStellarObject(homeWorldId);
-    if (!homeWorld) {
-      return null;
-    }
-    const system = this.getUniverse().systems.find(entry => entry.id === homeWorld.location);
-    return {
-      id: homeWorld.id,
-      name: homeWorld.name,
-      systemId: homeWorld.location,
-      systemName: system?.name || String(homeWorld.location)
     };
   }
 

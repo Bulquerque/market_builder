@@ -1,5 +1,6 @@
 const modalManager = require('./modalManager');
 const buildingsModal = require('./buildingsModal');
+const buildingEstimate = require('./buildingEstimate');
 const gameHelpers = require('./gameHelpers');
 const {
   setupModalDom,
@@ -25,6 +26,7 @@ describe('buildingsModal', () => {
     messages = createMessageResolver();
     mockContext.resolveMessageText.mockImplementation(messages.resolve);
     window.gameHelpers = gameHelpers;
+    window.buildingEstimate = buildingEstimate;
     global.fetch = createAppFileFetch();
 
     modalManager.init(mockContext);
@@ -196,6 +198,68 @@ describe('buildingsModal', () => {
       expect(document.querySelectorAll('#buildings-list .building-build-btn')).toHaveLength(1);
     });
 
+    describe('estimates (M1.10, D-148)', () => {
+      /**
+       * Answer estimate requests from a table of net a day by product.
+       * @param {Object<string, number>} perDay - By product, or building type for one with no product.
+       * @returns {void}
+       */
+      function answerEstimates(perDay) {
+        mockApi.invoke.mockImplementation(async (channel, { product, buildingType }) =>
+          (channel === 'get-building-estimate' ? { success: true, perDay: perDay[product || buildingType] } : undefined));
+      }
+      const earningFarm = { ...farm, earns: true };
+
+      test('a new building shows what it would earn, and follows its picker', async () => {
+        answerEstimates({ wheat: 40, cotton: -12 });
+        await openMenu([earningFarm]);
+        await flush();
+        const item = document.querySelector('#buildings-list .building-item');
+        expect(mockApi.invoke).toHaveBeenCalledWith('get-building-estimate', { worldId: 2, buildingType: 'Farm', product: 'wheat' });
+        const estimate = item.querySelector('.building-new-estimate');
+        expect(estimate.textContent).toContain('One more would add about 40 cr a day.');
+        expect(estimate.closest('.building-instance')).toBeNull();
+        // The Farm already there keeps its own line, for a switch, empty
+        expect(item.querySelector('.building-instance .building-estimate').textContent).toBe('');
+
+        const select = item.querySelector('.building-product-select');
+        select.value = 'cotton';
+        select.dispatchEvent(new Event('change'));
+        await flush();
+        expect(estimate.textContent).toContain('One more would lose about 12 cr a day.');
+        expect(messages.missingKeys).toEqual([]);
+      });
+
+      test('a building with nothing to pick asks without a product; one that can\'t earn or be built doesn\'t ask', async () => {
+        answerEstimates({ Mine: 0 });
+        await openMenu([{ ...mine, earns: true }]);
+        expect(mockApi.invoke).toHaveBeenCalledWith('get-building-estimate', { worldId: 2, buildingType: 'Mine' });
+
+        mockApi.invoke.mockClear();
+        await openMenu([mine, { ...earningFarm, canBuild: false, refusal: 'Full.' }]);
+        expect(mockApi.invoke).not.toHaveBeenCalledWith('get-building-estimate', expect.anything());
+      });
+
+      test('a finished building shows what a switch would change only while another product is picked', async () => {
+        answerEstimates({ wheat: 40, cotton: 25 });
+        await openMenu([{ ...earningFarm, canBuild: false, refusal: 'Full.' }]);
+        const row = document.querySelector('#buildings-list .building-instance');
+        const estimate = row.querySelector('.building-estimate');
+        const select = row.querySelector('.building-instance-select');
+        expect(estimate.classList.contains('hidden')).toBe(true);
+
+        select.value = 'cotton';
+        select.dispatchEvent(new Event('change'));
+        await flush();
+        expect(mockApi.invoke).toHaveBeenCalledWith('get-building-estimate', { worldId: 2, buildingId: 1, product: 'cotton' });
+        expect(estimate.textContent).toBe('Switching would add about 25 cr a day.');
+
+        select.value = 'water';
+        select.dispatchEvent(new Event('change'));
+        expect(estimate.classList.contains('hidden')).toBe(true);
+      });
+    });
+
     describe('product picker for a new building (D-50)', () => {
       const productMine = { ...mine, products: [{ goodName: 'metalOre', label: 'Metal Ore' }] };
 
@@ -220,10 +284,10 @@ describe('buildingsModal', () => {
         expect(select.disabled).toBe(true);
       });
 
-      const recipeOf = (goodName, label, inputs, outputs, perDay) => ({
+      const recipeOf = (goodName, label, inputs, outputs) => ({
         goodName,
         label,
-        recipe: { inputs, outputs, runsPerDay: 30, perDay }
+        recipe: { inputs, outputs, runsPerDay: 30 }
       });
       const factory = {
         ...mine,
@@ -231,9 +295,9 @@ describe('buildingsModal', () => {
         label: 'Factory',
         products: [
           recipeOf('flour', 'Mill wheat into flour', [{ goodName: 'wheat', label: 'Wheat', quantity: 4 }],
-            [{ goodName: 'flour', label: 'Flour', quantity: 4 }], 1150),
+            [{ goodName: 'flour', label: 'Flour', quantity: 4 }]),
           recipeOf('lumber', 'Saw wood into lumber', [{ goodName: 'wood', label: 'Wood', quantity: 4 }],
-            [{ goodName: 'lumber', label: 'Lumber', quantity: 4 }], -40)
+            [{ goodName: 'lumber', label: 'Lumber', quantity: 4 }])
         ],
         count: 2,
         maxPerWorld: 8,
@@ -243,7 +307,7 @@ describe('buildingsModal', () => {
         ]
       };
 
-      test('a Factory picks a recipe and shows what it uses, makes and earns here (M2.3)', async () => {
+      test('a Factory picks a recipe and shows what it uses and makes here (M2.3)', async () => {
         await openMenu([factory]);
         const item = document.querySelector('#buildings-list .building-item');
         const select = item.querySelector('.building-product-select');
@@ -253,7 +317,7 @@ describe('buildingsModal', () => {
         expect([...select.options].map(option => option.textContent))
           .toEqual(['Mill wheat into flour', 'Saw wood into lumber']);
         expect(details.classList.contains('hidden')).toBe(false);
-        expect(details.textContent).toContain('Uses 4 Wheat; makes 4 Flour. 30 runs a day here, about 1,150 cr a day');
+        expect(details.textContent).toContain('Uses 4 Wheat; makes 4 Flour. 30 runs a day here');
 
         select.value = 'lumber';
         select.dispatchEvent(new Event('change'));
@@ -279,15 +343,15 @@ describe('buildingsModal', () => {
         const experienced = { ...factory.instances[0],
           experience: { days: 63, stage: 2, stages: 5, bonusPercent: 10, nextStageAt: 120 },
           outlook: {
-            lumber: { runsPerDay: 6.6, perDay: 210, stage: 2, bonusPercent: 10 },
-            flour: { runsPerDay: 6, perDay: 200, stage: 0, bonusPercent: 0 }
+            lumber: { runsPerDay: 6.6, stage: 2, bonusPercent: 10 },
+            flour: { runsPerDay: 6, stage: 0, bonusPercent: 0 }
           } };
         await openMenu([{ ...factory, instances: [experienced] }]);
         const row = document.querySelector('#buildings-list .building-instance');
         const text = row.querySelector('.building-instance-experience');
 
         expect(text.textContent).toBe('Experience: stage 2 of 5, +10% runs (63 days run; next stage at 120).');
-        expect(row.querySelector('.building-instance-recipe').textContent).toContain('6.6 runs a day here, about 210 cr');
+        expect(row.querySelector('.building-instance-recipe').textContent).toContain('6.6 runs a day here');
 
         const select = row.querySelector('.building-instance-select');
         select.value = 'flour';
