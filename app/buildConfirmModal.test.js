@@ -84,6 +84,18 @@ describe('buildConfirmModal (M1.8, #70)', () => {
     expect(messages.missingKeys).toEqual([]);
   });
 
+  test('warns when the build leaves less cash than the factory reserve, and only then (M1.10)', async () => {
+    await buildConfirmModal.openBuildConfirmModal(request, onCancel);
+    expect(isHidden('build-confirm-reserve')).toBe(true);
+
+    answers['get-build-quote'] = { ...quote, reserveWarning: { reserve: 1000, cashAfter: 640 } };
+    await buildConfirmModal.openBuildConfirmModal(request, onCancel);
+    expect(isHidden('build-confirm-reserve')).toBe(false);
+    expect(text('build-confirm-reserve')).toContain('640');
+    expect(text('build-confirm-reserve')).toContain('1,000');
+    expect(messages.missingKeys).toEqual([]);
+  });
+
   test('a build that makes nothing, paid by the company alone', async () => {
     answers['get-build-quote'] = { ...quote, productLabel: null, goods: [], companyPays: 1200, playerPays: 0 };
     await buildConfirmModal.openBuildConfirmModal(request, onCancel);

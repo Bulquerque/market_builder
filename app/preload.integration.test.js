@@ -88,6 +88,13 @@ describe('preload.js (integration)', () => {
       'get-build-quote',
       'construct-building',
       'get-company-worlds',
+      'get-company-dashboard',
+      'borrow-from-bank',
+      'repay-bank',
+      'get-economy-overview',
+      'get-world-economy',
+      'get-good-economy',
+      'get-building-estimate',
       'get-goods-data',
       'get-trade-quote',
       'trade-goods',
@@ -100,7 +107,7 @@ describe('preload.js (integration)', () => {
       expect(ipcRenderer.invoke).toHaveBeenCalledWith(channel, { data: 'test' });
     });
 
-    test.each(['invalid-channel', 'get-ships-data'])('rejects invalid channel "%s"', channel => {
+    test.each(['invalid-channel', 'get-ships-data', 'take-company-loan', 'make-company-loan-payment'])('rejects invalid channel "%s"', channel => {
       const result = api.invoke(channel, { data: 'test' });
       expect(result).toBeUndefined();
       expect(ipcRenderer.invoke).not.toHaveBeenCalled();

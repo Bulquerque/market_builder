@@ -1,13 +1,29 @@
 <div id="company-action-message" class="company-action-message hidden" role="status" aria-live="polite"></div>
 
 <div class="company-management-tabs" role="tablist">
+  <button id="company-tab-dashboard" data-message="company_management.tabs.dashboard" class="action-btn company-management-tab-btn" data-tab="dashboard" role="tab" aria-controls="company-tab-content-dashboard" aria-selected="false"></button>
   <button id="company-tab-profile" data-message="company_management.tabs.profile" class="action-btn company-management-tab-btn" data-tab="profile" role="tab" aria-controls="company-tab-content-profile" aria-selected="false"></button>
   <button id="company-tab-worlds" data-message="company_management.tabs.worlds" class="action-btn company-management-tab-btn" data-tab="worlds" role="tab" aria-controls="company-tab-content-worlds" aria-selected="false"></button>
   <button id="company-tab-finance" data-message="company_management.tabs.finance" class="action-btn company-management-tab-btn" data-tab="finance" role="tab" aria-controls="company-tab-content-finance" aria-selected="false"></button>
-  <button id="company-tab-loans" data-message="company_management.tabs.loans" class="action-btn company-management-tab-btn" data-tab="loans" role="tab" aria-controls="company-tab-content-loans" aria-selected="false"></button>
+  <button id="company-tab-credit" data-message="company_management.tabs.loans" class="action-btn company-management-tab-btn" data-tab="credit" role="tab" aria-controls="company-tab-content-credit" aria-selected="false"></button>
 </div>
 
-<div id="company-tab-content-profile" class="company-management-tab-content" role="tabpanel">
+<div id="company-tab-content-dashboard" data-tab-panel="dashboard" class="company-management-tab-content" role="tabpanel">
+  <h3 data-message="company_dashboard.heading"></h3>
+  <p id="dashboard-cash"></p>
+  <p id="dashboard-net-worth"></p>
+  <p id="dashboard-debt"></p>
+  <p id="dashboard-average"></p>
+  <h4 data-message="company_dashboard.attention_heading"></h4>
+  <ul id="dashboard-attention" class="dashboard-attention"></ul>
+  <p id="dashboard-attention-none" class="hidden" data-message="company_dashboard.attention_none"></p>
+  <h4 data-message="company_dashboard.worlds_heading"></h4>
+  <p class="company-management-help" data-message="company_dashboard.worlds_help"></p>
+  <div id="dashboard-worlds"></div>
+  <p id="dashboard-worlds-none" class="hidden" data-message="company_dashboard.worlds_none"></p>
+</div>
+
+<div id="company-tab-content-profile" data-tab-panel="profile" class="company-management-tab-content hidden" role="tabpanel">
   <h3 id="company-profile-heading" data-message="company_management.profile.heading"></h3>
   <h4 id="company-overview-heading" data-message="company_management.profile.overview_heading"></h4>
   <div class="player-stat">
@@ -31,12 +47,12 @@
   <button id="save-company-profile-btn" data-message="company_management.profile.save" class="action-btn company-management-inline-btn"></button>
 </div>
 
-<div id="company-tab-content-worlds" class="company-management-tab-content hidden" role="tabpanel">
+<div id="company-tab-content-worlds" data-tab-panel="worlds" class="company-management-tab-content hidden" role="tabpanel">
   <h3 id="company-worlds-heading" data-message="company_management.worlds.heading"></h3>
   <div id="company-worlds-list"></div>
 </div>
 
-<div id="company-tab-content-finance" class="company-management-tab-content hidden" role="tabpanel">
+<div id="company-tab-content-finance" data-tab-panel="finance" class="company-management-tab-content hidden" role="tabpanel">
   <h3 id="company-finance-heading" data-message="company_management.finance.heading"></h3>
   <div class="player-stat">
     <span id="company-value-label" data-message="company_management.finance.total_value" class="player-stat-label"></span>
@@ -46,19 +62,22 @@
     <span id="company-cash-reserves-label" data-message="company_management.finance.cash_reserves" class="player-stat-label"></span>
     <span id="company-cash-reserves" class="player-stat-value"></span>
   </div>
-  <div class="player-stat">
-    <span id="company-shares-issued-label" data-message="company_management.finance.shares_issued" class="player-stat-label"></span>
-    <span id="company-shares-issued" class="player-stat-value"></span>
-  </div>
-  <div class="player-stat company-management-form-row">
-    <label id="company-dividend-rate-label" data-message="company_management.finance.dividend_rate" for="company-dividend-rate-input" class="player-stat-label"></label>
-    <input id="company-dividend-rate-input" type="number" min="0" max="100" step="0.1" class="company-management-number-input">
-    <button id="set-company-dividend-btn" data-message="company_management.finance.set_dividend" class="action-btn company-management-inline-btn"></button>
-  </div>
-  <div class="player-stat company-management-form-row">
-    <label id="company-issue-shares-label" data-message="company_management.finance.issue_shares" for="company-issue-shares-input" class="player-stat-label"></label>
-    <input id="company-issue-shares-input" type="number" min="1" step="1" class="company-management-number-input">
-    <button id="issue-company-shares-btn" data-message="company_management.finance.issue_shares_action" class="action-btn company-management-inline-btn"></button>
+  <!-- Hidden until the stock market gives dividends and shares something to do (D-149, #11) -->
+  <div id="company-shares-section" class="hidden">
+    <div class="player-stat">
+      <span id="company-shares-issued-label" data-message="company_management.finance.shares_issued" class="player-stat-label"></span>
+      <span id="company-shares-issued" class="player-stat-value"></span>
+    </div>
+    <div class="player-stat company-management-form-row">
+      <label id="company-dividend-rate-label" data-message="company_management.finance.dividend_rate" for="company-dividend-rate-input" class="player-stat-label"></label>
+      <input id="company-dividend-rate-input" type="number" min="0" max="100" step="0.1" class="company-management-number-input">
+      <button id="set-company-dividend-btn" data-message="company_management.finance.set_dividend" class="action-btn company-management-inline-btn"></button>
+    </div>
+    <div class="player-stat company-management-form-row">
+      <label id="company-issue-shares-label" data-message="company_management.finance.issue_shares" for="company-issue-shares-input" class="player-stat-label"></label>
+      <input id="company-issue-shares-input" type="number" min="1" step="1" class="company-management-number-input">
+      <button id="issue-company-shares-btn" data-message="company_management.finance.issue_shares_action" class="action-btn company-management-inline-btn"></button>
+    </div>
   </div>
   <div class="player-stat company-management-form-row">
     <label id="company-invest-label" data-message="company_management.finance.invest" for="company-invest-amount-input" class="player-stat-label"></label>
@@ -73,8 +92,8 @@
   <p id="company-factory-reserve-help" data-message="company_management.finance.factory_reserve_help" class="company-management-help"></p>
 </div>
 
-<div id="company-tab-content-loans" class="company-management-tab-content hidden" role="tabpanel">
-  <h3 id="company-loans-heading" data-message="company_management.loans.heading"></h3>
+<div id="company-tab-content-credit" data-tab-panel="credit" class="company-management-tab-content hidden" role="tabpanel">
+  <h3 id="company-credit-heading" data-message="company_management.loans.heading"></h3>
   <div class="player-stat">
     <span id="company-outstanding-debt-label" data-message="company_management.loans.outstanding_debt" class="player-stat-label"></span>
     <span id="company-outstanding-debt" class="player-stat-value"></span>
@@ -102,20 +121,20 @@
   <p id="company-credit-help" class="company-management-help"></p>
 
   <div class="player-stat company-management-form-row">
-    <label id="company-loan-amount-label" data-message="company_management.loans.borrow_amount" for="company-loan-amount-input" class="player-stat-label"></label>
-    <input id="company-loan-amount-input" type="number" min="1" step="1" class="company-management-number-input">
-    <button id="take-company-loan-btn" data-message="company_management.loans.borrow_action" class="action-btn company-management-inline-btn"></button>
+    <label id="company-borrow-amount-label" data-message="company_management.loans.borrow_amount" for="company-borrow-amount-input" class="player-stat-label"></label>
+    <input id="company-borrow-amount-input" type="number" min="1" step="1" class="company-management-number-input">
+    <button id="company-borrow-btn" data-message="company_management.loans.borrow_action" class="action-btn company-management-inline-btn"></button>
   </div>
 
-  <div id="company-loan-actions" class="hidden">
+  <div id="company-repay-actions" class="hidden">
     <div class="player-stat company-management-form-row">
       <label id="company-repay-amount-label" data-message="company_management.loans.repay_amount" for="company-repay-amount-input" class="player-stat-label"></label>
       <input id="company-repay-amount-input" type="number" min="1" step="1" class="company-management-number-input">
-      <button id="repay-company-loan-btn" data-message="company_management.loans.repay_action" class="action-btn company-management-inline-btn"></button>
+      <button id="company-repay-btn" data-message="company_management.loans.repay_action" class="action-btn company-management-inline-btn"></button>
     </div>
     <div class="player-stat company-management-form-row">
       <span id="company-pay-off-label" data-message="company_management.loans.pay_off" class="player-stat-label"></span>
-      <button id="pay-off-company-loan-btn" data-message="company_management.loans.pay_off_action" class="action-btn company-management-inline-btn"></button>
+      <button id="company-pay-off-btn" data-message="company_management.loans.pay_off_action" class="action-btn company-management-inline-btn"></button>
     </div>
   </div>
 </div>

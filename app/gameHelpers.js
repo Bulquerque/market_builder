@@ -148,7 +148,19 @@
     });
   }
 
+  /**
+   * Format a change with its sign, such as a week's change in cash.
+   * @param {number} amount - Whole credits.
+   * @returns {string} '+1,234', '-28', or '0'.
+   * @example
+   * window.gameHelpers.formatSigned(1234); // '+1,234'
+   */
+  function formatSigned(amount) {
+    return Number(amount || 0).toLocaleString(undefined, { signDisplay: 'exceptZero' });
+  }
+
   const api = {
+    formatSigned,
     selectTab,
     resolveMessageText,
     calculateCargoMass,

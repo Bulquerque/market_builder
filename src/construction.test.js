@@ -152,6 +152,37 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
     });
   });
 
+  describe('the factory reserve warning in a quote (M1.10, D-110)', () => {
+    /**
+     * Quote a build with the company's cash left at an amount after paying.
+     * @param {Object} parts - From `landedAtHome()`.
+     * @param {Object} request - The build.
+     * @param {number} cashAfter - Cash wanted after it.
+     * @returns {Object|null} The warning.
+     */
+    function warningFor({ game }, request, cashAfter) {
+      const company = game.getPlayer().corporation;
+      const { total } = game.quoteBuildAtCurrentObject(request);
+      giveCredits(company, 50000, game.getMoney());
+      game.getMoney().transfer(company, game.getGalaxy(), company.getBalance() - total - cashAfter, 'recirculation');
+      return game.quoteBuildAtCurrentObject(request).reserveWarning;
+    }
+    const factory = { buildingType: 'Factory', product: 'flour' };
+
+    test('names the reserve and what is left when a Factory would be stopped, and nothing at the reserve', () => {
+      expect(warningFor(landedAtHome(), factory, 999)).toEqual({ reserve: 1000, cashAfter: 999 });
+      expect(warningFor(landedAtHome(), factory, 1000)).toBeNull();
+    });
+
+    test('says nothing where no building buys goods, unless one already there does', () => {
+      const farm = { buildingType: 'Farm', product: 'cotton' };
+      expect(warningFor(landedAtHome(), farm, 10)).toBeNull();
+      const parts = landedAtHome();
+      grantBuilding(parts.world, 'Retail Center', parts.game.getBuildingsData(), parts.game.getRecipes());
+      expect(warningFor(parts, farm, 10)).toEqual({ reserve: 1000, cashAfter: 10 });
+    });
+  });
+
   describe('setBuildingProductAtCurrentObject', () => {
     test('switches a built Farm\'s crop and says so', () => {
       const { game, world } = landedAtHome();
@@ -240,7 +271,7 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
       expect(game.auditMoney().balanced).toBe(true);
     });
 
-    test('the build menu offers a Factory\'s recipes with what they use, make and earn here', () => {
+    test('the build menu offers a Factory\'s recipes with what they use and make here', () => {
       const { game } = landedAtHome();
       const factory = game.getBuildableBuildingsForCurrentObject().find((option) => option.type === 'Factory');
 
@@ -252,8 +283,7 @@ describe('construction at the current world (M1.4, D-50; instances M1.5)', () =>
         recipe: {
           inputs: [{ goodName: 'wheat', label: 'Wheat', quantity: 4 }],
           outputs: [{ goodName: 'flour', label: 'Flour', quantity: 4 }],
-          runsPerDay: 6,
-          perDay: expect.any(Number)
+          runsPerDay: 6
         }
       });
     });

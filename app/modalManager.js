@@ -16,6 +16,9 @@
   const stockModal = typeof window !== 'undefined' && window.stockModal
     ? window.stockModal
     : require('./stockModal');
+  const economyModal = typeof window !== 'undefined' && window.economyModal
+    ? window.economyModal
+    : require('./economyModal');
 
   // Context references set during init()
   let _api;
@@ -60,6 +63,7 @@
     buildConfirmModal.init(modalContext);
     tradeModal.init(modalContext);
     stockModal.init(modalContext);
+    economyModal.init(modalContext);
 
     _gameModal = document.getElementById('game-modal');
     _modalTitle = document.getElementById('modal-title');
@@ -673,6 +677,7 @@
     openCompanyManagementModal: (companyName) => companyModal.openCompanyManagementModal(companyName),
     openTradeModal: (stellarObject) => tradeModal.openTradeModal(stellarObject),
     openStockModal: (stellarObject) => stockModal.openStockModal(stellarObject),
+    openEconomyModal: () => economyModal.openEconomyModal(),
     openBuildingsModal: (stellarObject, buildableBuildings) =>
       buildingsModal.openBuildingsModal(stellarObject, buildableBuildings),
     openBuildConfirmModal: (request, onCancel) => buildConfirmModal.openBuildConfirmModal(request, onCancel),

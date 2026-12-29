@@ -1,0 +1,60 @@
+<div class="economy-modal">
+  <p class="company-management-help" data-message="economy.help"></p>
+  <p id="economy-message" class="company-action-message is-error hidden" role="status" aria-live="polite"></p>
+
+  <div class="company-management-tabs" role="tablist">
+    <button class="action-btn company-management-tab-btn" type="button" role="tab" data-tab="world" aria-controls="economy-tab-world" aria-selected="true" data-message="economy.tabs.world"></button>
+    <button class="action-btn company-management-tab-btn" type="button" role="tab" data-tab="good" aria-controls="economy-tab-good" aria-selected="false" tabindex="-1" data-message="economy.tabs.good"></button>
+  </div>
+
+  <div id="economy-tab-world" role="tabpanel" data-tab-panel="world">
+    <label class="economy-picker">
+      <span data-message="economy.world_label"></span>
+      <select id="economy-world-select"></select>
+    </label>
+    <p id="economy-world-details" class="company-management-help"></p>
+
+    <div id="economy-estimate-section" class="hidden">
+      <label class="economy-picker">
+        <span data-message="economy.estimate.label"></span>
+        <select id="economy-building-select"></select>
+      </label>
+      <p id="economy-estimate" class="hidden" role="status" aria-live="polite"></p>
+      <p class="company-management-help" data-message="economy.estimate.help"></p>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th data-message="economy.headings.good"></th>
+          <th data-message="economy.headings.buy"></th>
+          <th data-message="economy.headings.sell"></th>
+          <th data-message="economy.headings.stock"></th>
+          <th data-message="economy.headings.people"></th>
+          <th data-message="economy.headings.factories"></th>
+        </tr>
+      </thead>
+      <tbody id="economy-world-goods"></tbody>
+    </table>
+  </div>
+
+  <div id="economy-tab-good" class="hidden" role="tabpanel" data-tab-panel="good">
+    <label class="economy-picker">
+      <span data-message="economy.good_label"></span>
+      <select id="economy-good-select"></select>
+    </label>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th data-message="economy.headings.world"></th>
+          <th data-message="economy.headings.buy"></th>
+          <th data-message="economy.headings.sell"></th>
+          <th data-message="economy.headings.stock"></th>
+          <th data-message="economy.headings.people"></th>
+          <th data-message="economy.headings.factories"></th>
+        </tr>
+      </thead>
+      <tbody id="economy-good-worlds"></tbody>
+    </table>
+  </div>
+</div>

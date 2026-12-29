@@ -32,4 +32,28 @@ function getCompanyWorlds(game, company) {
     }));
 }
 
-module.exports = { getCompanyWorlds };
+/**
+ * Describe a company's home world for the interface.
+ * @param {Object} game - The game.
+ * @param {Object} [corporation] - Company whose home world to describe.
+ * @returns {{id: number, name: string, systemId: number, systemName: string}|null} The home world, or null when the
+ *   company has none.
+ * @example
+ * const home = getHomeWorldSummary(game, game.getPlayer().corporation);
+ */
+function getHomeWorldSummary(game, corporation) {
+  const homeWorldId = corporation?.getHomeWorldId?.() ?? null;
+  const homeWorld = homeWorldId === null ? null : game.findStellarObject(homeWorldId);
+  if (!homeWorld) {
+    return null;
+  }
+  const system = game.getUniverse().systems.find(entry => entry.id === homeWorld.location);
+  return {
+    id: homeWorld.id,
+    name: homeWorld.name,
+    systemId: homeWorld.location,
+    systemName: system?.name || String(homeWorld.location)
+  };
+}
+
+module.exports = { getCompanyWorlds, getHomeWorldSummary };

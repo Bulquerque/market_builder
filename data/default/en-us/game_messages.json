@@ -69,7 +69,8 @@
       "system_view": "System View",
       "ship_status": "Ship Status",
       "game_console": "Game Console",
-      "command_placeholder": "Type your command here..."
+      "command_placeholder": "Type your command here...",
+      "economy": "World Economy"
     },
     "no_corporation": "None",
     "modal_titles": {
@@ -158,13 +159,21 @@
       "days_elapsed": "Done waiting.",
       "cap": "Nothing happened before the waiting limit.",
       "construction_complete": "Stopped: construction finished.",
+      "low_cash": "Stopped: cash is low.",
+      "cash_reserve": "Stopped: the cash reserve kept a building from buying goods.",
+      "market_full": "Stopped: a market filled up.",
       "week_end": "Stopped: the week is over."
     },
     "notices": {
       "construction_complete": "Construction of {buildingLabel} finished at {objectName}."
     },
-    "interest_paid": "{companyName} paid the bank {amount} cr in interest for the week, {rate}% of what it owed.",
-    "day_summary_factories": "Day {dayOfWeek} · Week {week}: your worlds earned {revenue} cr in sales, paid {inputs} cr for factory inputs and goods to resell, and {upkeep} cr in upkeep (net {net} cr)."
+    "day_summary_factories": "Day {dayOfWeek} · Week {week}: your worlds earned {revenue} cr in sales, paid {inputs} cr for factory inputs and goods to resell, and {upkeep} cr in upkeep (net {net} cr).",
+    "week_summary": "Week {week}, {companyName}: sales {sales} cr, goods bought {inputs} cr, upkeep {upkeep} cr, interest {interest} cr, net {net} cr.\nCash is {cash} cr ({cashChange} this week). Net worth is {netWorth} cr ({netWorthChange} this week).",
+    "alerts": {
+      "low_cash": "Cash is low: {companyName} has {cash} cr, less than {days} days of upkeep at {upkeep} cr a day.",
+      "cash_reserve": "{buildingLabel} on {worldName} stopped buying goods to keep the factory cash reserve. Add cash to {companyName}, or lower the reserve in the company window.",
+      "market_full": "The market on {worldName} is full of {goodLabel}, so your buildings there make less than they could."
+    }
   },
   "passengers": {
     "stellar_object_missing": "Stellar object not found",
@@ -317,7 +326,8 @@
       "player_pays_all": "You pay {amount} cr of your own credits.",
       "timing": "Construction starts at once and takes {ticks} ticks.",
       "confirm": "Confirm",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "reserve_warning": "This leaves {companyName} with {cashAfter} cr, below its factory cash reserve of {reserve} cr. Factories and Retail Centers won't buy goods until it has more, or you lower the reserve in the company window."
     },
     "menu": {
       "modal_title": "Buildings",
@@ -357,7 +367,7 @@
       "new_product_label": "A new one makes:",
       "recipe_label": "Recipe:",
       "new_recipe_label": "Recipe for a new one:",
-      "recipe_details": "Uses {inputs}; makes {outputs}. {runs} runs a day here, about {perDay} cr a day at today's prices (less if the market fills; your own buildings' goods cost nothing).",
+      "recipe_details": "Uses {inputs}; makes {outputs}. {runs} runs a day here.",
       "no_recipe": "No recipe yet: pick one and Switch.",
       "experience": "Experience: stage {stage} of {stages}, +{bonusPercent}% runs ({days} days run; next stage at {nextStageAt}).",
       "experience_top": "Experience: stage {stage} of {stages}, +{bonusPercent}% runs ({days} days run).",
@@ -433,6 +443,7 @@
   "company_management": {
     "modal_title": "Company Management",
     "tabs": {
+      "dashboard": "Dashboard",
       "profile": "Profile",
       "finance": "Finance",
       "loans": "Credit",
@@ -452,7 +463,7 @@
       "ship_line": "{shipName}"
     },
     "finance": {
-      "heading": "Dividend and Shares",
+      "heading": "Cash and Investment",
       "total_value": "Net Worth:",
       "cash_reserves": "Cash Reserves:",
       "shares_issued": "Issued Shares:",
@@ -564,5 +575,78 @@
     "company_name_empty": "A company needs a name.",
     "company_name_reserved": "A company can't be called {companyName}. Worlds no company owns are listed as {companyName}.",
     "company_name_taken": "Another company is already called {companyName}."
+  },
+  "company_dashboard": {
+    "heading": "Dashboard",
+    "cash": "Cash: {cash} cr ({change} this week)",
+    "net_worth": "Net worth: {netWorth} cr ({change} this week)",
+    "debt": "Owed to the bank: {debt} cr",
+    "average": "Average day (last {days}): sales {sales} cr, goods bought {inputs} cr, upkeep {upkeep} cr, interest {interest} cr, net {net} cr.",
+    "average_none": "No full day has passed yet. Wait a day to see what your worlds earn.",
+    "attention_heading": "Needs Attention",
+    "attention_none": "Nothing right now.",
+    "worlds_heading": "What Each Building Earns",
+    "worlds_help": "Credits a day, on average over the last week. Goods your buildings pass to each other count at what they cost to make or what the market would pay, whichever is lower; no money changes hands.",
+    "worlds_none": "This company owns no worlds.",
+    "load_error": "The dashboard could not be loaded.",
+    "world_name": "{name} ({systemName})",
+    "world_net": "Net a day: {net} cr",
+    "stock_sales": "Includes {stockSales} cr a day from goods sold out of storage.",
+    "building": "{label} {number}",
+    "building_making": "{label} {number}: {productLabel}",
+    "running": "{running}%",
+    "not_running": "-",
+    "no_days": "No full day yet",
+    "headings": {
+      "building": "Building",
+      "running": "Running",
+      "sales": "Sales",
+      "inputs": "Goods bought",
+      "upkeep": "Upkeep",
+      "passed": "Own goods",
+      "net": "Net"
+    }
+  },
+  "economy": {
+    "modal_title": "World Economy",
+    "help": "Markets in the systems you have explored. Explore more systems to compare more worlds. Building there still needs your ship at the world.",
+    "unavailable": "Those figures are not available.",
+    "tabs": {
+      "world": "By World",
+      "good": "By Good"
+    },
+    "world_label": "World:",
+    "good_label": "Good:",
+    "world_here": "{name}, {systemName} (in this system)",
+    "world_distance": "{name}, {systemName} ({distanceTicks} ticks away)",
+    "world_unreachable": "{name}, {systemName} (no route)",
+    "world_own_here": "{name}, {systemName} (yours, in this system)",
+    "world_own_distance": "{name}, {systemName} (yours, {distanceTicks} ticks away)",
+    "world_own_unreachable": "{name}, {systemName} (yours, no route)",
+    "world_details": "{className} in {systemName}.",
+    "stock": "{stock} of {ideal}",
+    "stock_full": "{stock} of {ideal} (full)",
+    "headings": {
+      "good": "Good",
+      "world": "World",
+      "buy": "You pay",
+      "sell": "You get",
+      "stock": "Stock of ideal",
+      "people": "People use a day",
+      "factories": "Factories use a day"
+    },
+    "estimate": {
+      "label": "What would it earn?",
+      "pick": "Pick a building",
+      "option": "{building}: {product}",
+      "help": "Worked out by running this world until its market settles, with the buildings now on it and those under construction, and enough cash to run them.",
+      "working": "Working out what it would earn here...",
+      "build_gain": "One more would add about {perDay} cr a day here once the market settles.",
+      "build_loss": "One more would lose about {perDay} cr a day here once the market settles.",
+      "build_none": "One more would change nothing here once the market settles.",
+      "switch_gain": "Switching would add about {perDay} cr a day here once the market settles.",
+      "switch_loss": "Switching would lose about {perDay} cr a day here once the market settles.",
+      "switch_none": "Switching would change nothing here once the market settles."
+    }
   }
 }

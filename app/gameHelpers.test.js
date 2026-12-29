@@ -6,7 +6,8 @@ const {
   logClientError,
   applyMessageLabels,
   resolveMessageText,
-  selectTab
+  selectTab,
+  formatSigned
 } = require('./gameHelpers');
 
 describe('gameHelpers', () => {
@@ -214,6 +215,10 @@ describe('gameHelpers', () => {
       await expect(resolveMessageText('new_game.generate', {}, 'fallback')).resolves.toBe('fallback');
       expect(window.logger.error).toHaveBeenCalledWith('Error resolving message text:', expect.any(Error));
     });
+  });
+
+  test('formatSigned shows a change with its sign, and nothing as 0', () => {
+    expect([1234, -28, 0, undefined].map(formatSigned)).toEqual(['+1,234', '-28', '0', '0']);
   });
 
   describe('selectTab', () => {

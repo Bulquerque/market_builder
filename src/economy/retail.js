@@ -18,7 +18,7 @@
  */
 
 const { REASONS } = require('./money');
-const { pricingContext, unitPrice, toWholeCredits } = require('../pricing');
+const { pricingContext, unitPrice, toWholeCredits, quote } = require('../pricing');
 const { tradeWithMarket } = require('./marketTrade');
 const { companyCashReserve } = require('./factoryTuning');
 
@@ -159,16 +159,16 @@ function sellToPeople(world, units, price, ctx) {
  * @param {Object<string, number>} [madeToday={}] - Units the world's buildings made today by good id, for D-117.
  * @returns {{sold: Object<string, number>, revenue: number, cost: number, todaysOutput: number,
  *   centers: {buildingId: number, sold: Object<string, number>, fromStock: Object<string, number>,
- *   fromMarket: Object<string, number>, revenue: number, cost: number}[]}} Units sold by good id, credits received
- *   and paid the market, credits from today's own output (counted as production sales, D-117), and each center's
- *   part.
+ *   fromMarket: Object<string, number>, revenue: number, cost: number, cashShort: boolean}[]}} Units sold by good id,
+ *   credits received and paid the market, credits from today's own output (counted as production sales, D-117), and each center's
+ *   part (`cashShort`: the company's cash reserve kept it from buying goods worth reselling).
  * @example
  * runRetail(world, planRetail(world, basket, ctx), ctx, { bread: 60 }); // { sold: { bread: 23 }, revenue: 1380, ... }
  */
 function runRetail(world, plan, ctx, madeToday = {}) {
   const company = ctx.company;
   const centers = plan.centers.map(({ instance }) => ({
-    buildingId: instance.id, sold: {}, fromStock: {}, fromMarket: {}, revenue: 0, cost: 0
+    buildingId: instance.id, sold: {}, fromStock: {}, fromMarket: {}, revenue: 0, cost: 0, cashShort: false
   }));
   const result = { sold: {}, revenue: 0, cost: 0, todaysOutput: 0, centers };
   if (!company || !world.marketState) return result;
@@ -195,6 +195,13 @@ function runRetail(world, plan, ctx, madeToday = {}) {
       const bought = tradeWithMarket(world, goodName, wanted, 'buy', company, REASONS.RETAIL_STOCK, ctx,
         { budget, maxUnitPrice: price - 1 });
       cost = bought.credits;
+      if (bought.units < wanted) {
+        // Stopped by the cash reserve, rather than an empty market or a price not worth paying
+        const next = quote(world, goodName, 1, 'buy', ctx.goodsData, ctx.internals);
+        if (next.success && next.unitPrice < price && next.unitPrice > budget - cost) {
+          centers.forEach((center) => { center.cashShort = true; });
+        }
+      }
       marketUnits = bought.units > 0 ? sellToPeople(world, bought.units, price, ctx) : 0;
       if (bought.units > marketUnits) company.addStock(world.id, goodName, bought.units - marketUnits);
       const given = shareOut(plan.centers, used, goodName, marketUnits);

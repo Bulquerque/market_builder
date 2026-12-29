@@ -1,14 +1,15 @@
 /**
- * IPC handlers for company money: the player investing in a company, its credit line with the bank (borrowing,
- * repaying and paying off, M1.9), and the cash its factories keep back from buying inputs (M2.3, D-110). Also the list of worlds a company runs (M1.8).
- * Every movement goes through `src/economy/companyFinance.js` or `src/bank.js`, and the game's `Money`.
- *
- * The rest of the company handlers (profile, dividends, shares) still live in `src/windowManager.js`; M1.10
- * moves them here (#50).
+ * IPC handlers for the company window: the player's companies and their profile, the dashboard (M1.10), the worlds a
+ * company runs (M1.8), investing in it, its credit line with the bank (M1.9) and the cash its factories keep back
+ * (M2.3, D-110). Dividends and shares are here too, though the window hides them until the stock market (D-149).
+ * Every movement of money goes through `src/economy/companyFinance.js` or `src/bank.js`, and the game's `Money`.
  */
 const { getCompanyWorlds } = require('../companyWorlds');
 const { transferToCompany } = require('../economy/companyFinance');
-const { borrow, repay } = require('../bank');
+const { borrow, repay, describeCredit } = require('../bank');
+const { getCompanyDashboard } = require('../companyDashboard');
+const { createBuildingPricer } = require('../companyValue');
+const { companyCashReserve } = require('../economy/factoryTuning');
 
 /**
  * English fallbacks for each finance result, used only when a message key is missing.
@@ -29,24 +30,74 @@ const FALLBACKS = Object.freeze({
 });
 
 /**
- * Register the company money handlers.
+ * Localized reason a company name was refused. Also used when a game starts (src/windowManager.js).
+ * @param {{name: string, reason: string}} nameCheck - Result of `Corporation.checkName()`.
+ * @param {Function} getMessageText - `(key, vars, fallback) => string`.
+ * @returns {string} Message for the player.
+ * @example
+ * describeNameRefusal({ name: 'Independent', reason: 'reserved' }, getMessageText);
+ */
+function describeNameRefusal({ name, reason }, getMessageText) {
+  // Used only when the message is missing; the message system fills no tokens into a fallback
+  const fallbacks = {
+    empty: 'A company needs a name',
+    reserved: `A company can't be called ${name}`,
+    taken: `Another company is already called ${name}`
+  };
+  return getMessageText(`errors.company_name_${reason}`, { companyName: name }, fallbacks[reason]);
+}
+
+/**
+ * Register the company handlers.
  * @param {Object} dependencies - What the handlers need from `windowManager.js`.
  * @param {Object} dependencies.ipcMain - Electron ipcMain instance.
  * @param {Function} dependencies.getCurrentGame - Returns the active game, or null.
- * @param {Function} dependencies.findPlayerControlledCorporation - `(name) => Corporation|null`.
- * @param {Function} dependencies.getCompanyManagementState - `(corporation) => Object|null`.
  * @param {Function} dependencies.getMessageText - `(key, vars, fallback) => string`.
  * @returns {void}
  * @example
- * registerCompanyHandlers({ ipcMain, getCurrentGame, findPlayerControlledCorporation, getCompanyManagementState, getMessageText });
+ * registerCompanyHandlers({ ipcMain, getCurrentGame, getMessageText });
  */
-function registerCompanyHandlers({
-  ipcMain,
-  getCurrentGame,
-  findPlayerControlledCorporation,
-  getCompanyManagementState,
-  getMessageText
-}) {
+function registerCompanyHandlers({ ipcMain, getCurrentGame, getMessageText }) {
+  /**
+   * The companies the player controls.
+   * @returns {Object[]} Corporations, none without a game.
+   * @example
+   * const [company] = getPlayerCompanies();
+   */
+  function getPlayerCompanies() {
+    const game = getCurrentGame();
+    return game?.getPlayer()?.getOwnedCorporations(game.getCorporations()) || [];
+  }
+
+  /**
+   * Find one of the player's companies by name.
+   * @param {string} companyName - Company name.
+   * @returns {Object|null} The company, or null.
+   * @example
+   * const company = findPlayerCompany('Acme Corp');
+   */
+  function findPlayerCompany(companyName) {
+    return getPlayerCompanies().find(company => company.name === companyName) || null;
+  }
+
+  /**
+   * What the company window shows of a company.
+   * @param {Object} company - Corporation.
+   * @returns {Object} `Corporation.getCompanyManagementState()`, with `credit` (`describeCredit()`, M1.9) and
+   *   `factoryCashReserve`, the tuning default until the player sets one (D-110).
+   * @example
+   * describeCompany(company).credit.available;
+   */
+  function describeCompany(company) {
+    const game = getCurrentGame();
+    return {
+      // Company stock counts at its world's market price (M2.2), buildings at build cost (M1.9)
+      ...company.getCompanyManagementState(game.getUniverse(), {}, game.getStockPricer(), createBuildingPricer(game)),
+      credit: describeCredit(game, company),
+      factoryCashReserve: companyCashReserve(company, game.getInternals())
+    };
+  }
+
   /**
    * Turn a finance result into the reply the company window shows.
    * @param {Object} corporation - Company acted on.
@@ -64,20 +115,82 @@ function registerCompanyHandlers({
       success: result.success,
       ...(result.success ? {} : { reason: result.reason }),
       message: getMessageText(`company_management.results.${key}`, vars, FALLBACKS[key] || ''),
-      company: getCompanyManagementState(corporation)
+      company: describeCompany(corporation)
     };
   }
 
+  // IPC: Every company the player controls.
+  ipcMain.handle('get-player-companies', () => getPlayerCompanies().map(describeCompany));
+
+  // IPC: One of the player's companies by name, or null.
+  ipcMain.handle('get-company-management-state', (event, payload = {}) => {
+    const company = findPlayerCompany(payload.companyName);
+    return company && describeCompany(company);
+  });
+
+  // IPC: The company dashboard: cash, the week so far, what each world and building earns, and what needs attention.
+  ipcMain.handle('get-company-dashboard', (event, payload = {}) => {
+    const company = findPlayerCompany(payload.companyName);
+    return company
+      ? { success: true, ...getCompanyDashboard(getCurrentGame(), company) }
+      : { success: false };
+  });
+
+  // IPC: Change a company's name or description. Its worlds take a new name with it.
+  ipcMain.handle('update-company-profile', (event, payload = {}) => {
+    const company = findPlayerCompany(payload.currentName);
+    if (!company) {
+      return { success: false };
+    }
+
+    const game = getCurrentGame();
+    const previousName = company.name;
+    // A blank name leaves the name as it is; anything else must pass the company name rules.
+    if (typeof payload.name === 'string' && payload.name.trim().length > 0) {
+      const otherNames = game.getCorporations().filter(other => other !== company).map(other => other.name);
+      const nameCheck = company.rename(payload.name, otherNames);
+      if (!nameCheck.valid) {
+        return { success: false, reason: nameCheck.reason, message: describeNameRefusal(nameCheck, getMessageText) };
+      }
+      game.getUniverse().stellarObjects.filter(({ owner }) => owner === previousName)
+        .forEach(world => world.setOwner(company.name));
+    }
+    if (typeof payload.description === 'string') {
+      company.setDescription(payload.description);
+    }
+    return { success: true, company: describeCompany(company) };
+  });
+
+  // IPC: Set a company's dividend rate. The window hides this until the stock market (D-149).
+  ipcMain.handle('update-company-dividend-rate', (event, payload = {}) => {
+    const company = findPlayerCompany(payload.companyName);
+    if (!company) {
+      return { success: false };
+    }
+    const success = company.setDividendRate(Number(payload.dividendRate));
+    return { success, company: describeCompany(company) };
+  });
+
+  // IPC: Issue more shares in a company. The window hides this until the stock market (D-149).
+  ipcMain.handle('issue-company-shares', (event, payload = {}) => {
+    const company = findPlayerCompany(payload.companyName);
+    if (!company) {
+      return { success: false };
+    }
+    const success = company.issueShares(Number(payload.shares));
+    return { success, company: describeCompany(company) };
+  });
+
   // IPC: The worlds a player's company runs, for the company window's Worlds tab (D-138). View only.
   ipcMain.handle('get-company-worlds', (event, payload = {}) => {
-    const corporation = findPlayerControlledCorporation(payload.companyName);
+    const corporation = findPlayerCompany(payload.companyName);
     return { worlds: corporation ? getCompanyWorlds(getCurrentGame(), corporation) : [] };
   });
 
   // IPC: Move some of the player's own credits into a company they control.
   ipcMain.handle('transfer-to-company', (event, payload = {}) => {
     const game = getCurrentGame();
-    const corporation = findPlayerControlledCorporation(payload.companyName);
+    const corporation = findPlayerCompany(payload.companyName);
     if (!game || !corporation) {
       return { success: false };
     }
@@ -87,9 +200,9 @@ function registerCompanyHandlers({
   });
 
   // IPC: Borrow on the company's credit line, out of the bank's reserves (M1.9). From anywhere (D-143).
-  ipcMain.handle('take-company-loan', (event, payload = {}) => {
+  ipcMain.handle('borrow-from-bank', (event, payload = {}) => {
     const game = getCurrentGame();
-    const corporation = findPlayerControlledCorporation(payload.companyName);
+    const corporation = findPlayerCompany(payload.companyName);
     if (!game || !corporation) {
       return { success: false };
     }
@@ -98,9 +211,9 @@ function registerCompanyHandlers({
 
   // IPC: Pay back part of what the company owes, never more than all of it. With `payOff: true` it pays whatever is
   // owed, read here rather than from the renderer so a stale figure can't underpay.
-  ipcMain.handle('make-company-loan-payment', (event, payload = {}) => {
+  ipcMain.handle('repay-bank', (event, payload = {}) => {
     const game = getCurrentGame();
-    const corporation = findPlayerControlledCorporation(payload.companyName);
+    const corporation = findPlayerCompany(payload.companyName);
     if (!game || !corporation) {
       return { success: false };
     }
@@ -111,7 +224,7 @@ function registerCompanyHandlers({
   // IPC: Set the cash the company's factories keep back from buying inputs (D-110). No money moves.
   ipcMain.handle('set-company-cash-reserve', (event, payload = {}) => {
     const game = getCurrentGame();
-    const corporation = findPlayerControlledCorporation(payload.companyName);
+    const corporation = findPlayerCompany(payload.companyName);
     if (!game || !corporation) {
       return { success: false };
     }
@@ -127,4 +240,4 @@ function registerCompanyHandlers({
   });
 }
 
-module.exports = { registerCompanyHandlers };
+module.exports = { registerCompanyHandlers, describeNameRefusal };

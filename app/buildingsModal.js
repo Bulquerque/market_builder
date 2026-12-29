@@ -151,14 +151,14 @@
   }
 
   /**
-   * Show what the recipe chosen in a picker uses and makes, its runs a day here and its projected margin
-   * (M2.3), in a details element, and keep it in step when the choice changes.
+   * Show what the recipe chosen in a picker uses and makes and its runs a day here (M2.3), in a details element, and
+   * keep it in step when the choice changes.
    * @param {HTMLSelectElement} select - Recipe picker.
    * @param {Object[]} products - The option's `products`, each with `recipe`.
    * @param {HTMLElement} detailsEl - Where the text goes.
    * @param {Function} resolveMessageText - Message resolver.
-   * @param {Object<string, Object>} [outlook] - One Factory's own runs and margin by recipe (M2.6), used instead of
-   *   the recipe's, which are a new Factory's.
+   * @param {Object<string, Object>} [outlook] - One Factory's own runs by recipe (M2.6), used instead of the
+   *   recipe's, which are a new Factory's.
    * @returns {Promise<void>}
    * @example
    * await showRecipeDetails(select, building.products, item.querySelector('.building-recipe-details'), resolveMessageText);
@@ -178,12 +178,11 @@
         detailsEl.classList.add('hidden');
         return;
       }
-      const { runsPerDay, perDay } = outlook?.[select.value] || recipe;
+      const { runsPerDay } = outlook?.[select.value] || recipe;
       detailsEl.textContent = await resolveMessageText('construction.menu.recipe_details', {
         inputs: await listGoods(recipe.inputs),
         outputs: await listGoods(recipe.outputs),
-        runs: runsPerDay,
-        perDay: perDay.toLocaleString()
+        runs: runsPerDay
       });
       detailsEl.classList.remove('hidden');
     };
@@ -217,6 +216,46 @@
     };
     select.addEventListener('change', () => render());
     await render();
+  }
+
+  /**
+   * Show what one more building would earn on this world, kept in step with its picker (M1.10, D-148). Returns at once;
+   * the figure arrives when the main process has worked it out.
+   * @param {HTMLElement} item - The building item.
+   * @param {Object} building - Build option (`type`, `earns`, `canBuild`).
+   * @param {HTMLSelectElement|null} productSelect - The picker, if it has one.
+   * @param {number} worldId - Where it would stand.
+   * @returns {void}
+   * @example
+   * showNewEstimate(item, building, productSelect, stellarObject.id);
+   */
+  function showNewEstimate(item, building, productSelect, worldId) {
+    if (!building.earns || !building.canBuild) return;
+    const update = () => window.buildingEstimate.showEstimate(item.querySelector('.building-new-estimate'),
+      { worldId, buildingType: building.type, ...(productSelect ? { product: productSelect.value } : {}) }, _ctx);
+    productSelect?.addEventListener('change', update);
+    update();
+  }
+
+  /**
+   * Show what switching a building would change on this world, while another choice than its own is picked.
+   * @param {HTMLElement} row - The building's row.
+   * @param {Object} instance - Build menu instance (`id`, `product`).
+   * @param {HTMLSelectElement} select - Its picker.
+   * @param {number} worldId - Where it stands.
+   * @returns {void}
+   * @example
+   * watchSwitchEstimate(row, instance, select, stellarObject.id);
+   */
+  function watchSwitchEstimate(row, instance, select, worldId) {
+    const element = row.querySelector('.building-estimate');
+    select.addEventListener('change', () => {
+      if (select.value === instance.product) {
+        window.buildingEstimate.clearEstimate(element);
+      } else {
+        window.buildingEstimate.showEstimate(element, { worldId, buildingId: instance.id, product: select.value }, _ctx);
+      }
+    });
   }
 
   /**
@@ -259,11 +298,12 @@
    * @param {Object} building - Build option from the main process.
    * @param {Object} instance - One of `building.instances` (`id`, `number`, `product`, `built`, `ticksRemaining`).
    * @param {Function} resolveMessageText - Message resolver.
+   * @param {number} worldId - The world, for what a switch would change.
    * @returns {Promise<HTMLElement>} The row.
    * @example
    * const row = await createInstanceRow(template, building, building.instances[0], resolveMessageText, world.id);
    */
-  async function createInstanceRow(template, building, instance, resolveMessageText) {
+  async function createInstanceRow(template, building, instance, resolveMessageText, worldId) {
     const wrapper = document.createElement('div');
     wrapper.innerHTML = template;
     const row = wrapper.firstElementChild;
@@ -302,6 +342,7 @@
         const switchButton = row.querySelector('.building-instance-switch');
         switchButton.classList.remove('hidden');
         switchButton.addEventListener('click', () => switchBuildingProduct(instance.id, select.value));
+        watchSwitchEstimate(row, instance, select, worldId);
       }
     }
     return row;
@@ -411,10 +452,12 @@
         });
         const instancesEl = item.querySelector('.building-instances');
         for (const instance of building.instances || []) {
-          instancesEl.appendChild(await createInstanceRow(instanceTemplate, building, instance, resolveMessageText));
+          instancesEl.appendChild(await createInstanceRow(instanceTemplate, building, instance, resolveMessageText,
+            stellarObject?.id));
         }
 
         const productSelect = await fillProductPicker(item, building, resolveMessageText);
+        showNewEstimate(item, building, productSelect, stellarObject?.id);
         const buildButton = item.querySelector('.building-build-btn');
         if (building.canBuild) {
           buildButton.classList.remove('hidden');

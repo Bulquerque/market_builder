@@ -4,13 +4,11 @@ const { Game } = require('./game');
 const { Corporation } = require('./corporation');
 const { loadInternals } = require('./internals');
 const { loadGoods } = require('./goods');
-const { registerCompanyHandlers } = require('./ipc/companyHandlers');
+const { registerCompanyHandlers, describeNameRefusal } = require('./ipc/companyHandlers');
+const { registerEconomyHandlers } = require('./ipc/economyHandlers');
 const { registerTimeHandlers } = require('./ipc/timeHandlers');
 const { registerStockHandlers } = require('./ipc/stockHandlers');
 const { sellCompanyCargo } = require('./stockActions');
-const { companyCashReserve } = require('./economy/factoryTuning');
-const { describeCredit } = require('./bank');
-const { createBuildingPricer } = require('./companyValue');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -49,62 +47,6 @@ function registerIpcHandlers(dependencies) {
   const logger = createLogger('main');
   const baseDir = path.join(__dirname, '..');
   let currentUniverse = null;
-
-  /**
-   * Get a renderer-friendly company management snapshot.
-   * @param {Object} corporation - Corporation instance.
-   * @returns {Object|null} Company management state.
-   * @example
-   * const state = getCompanyManagementState(corporation);
-   */
-  function getCompanyManagementState(corporation) {
-    if (!corporation || typeof corporation.getCompanyManagementState !== 'function') {
-      return null;
-    }
-
-    const game = getCurrentGame();
-    // Company stock counts at its world's market price (M2.2), buildings at build cost (M1.9)
-    const canPrice = typeof game?.getStockPricer === 'function';
-    const priceStock = canPrice ? game.getStockPricer() : undefined;
-    const priceBuildings = canPrice ? createBuildingPricer(game) : undefined;
-    return {
-      ...corporation.getCompanyManagementState(game?.getUniverse(), {}, priceStock, priceBuildings),
-      // The company's credit line: owed, limit, rating, rate (M1.9)
-      credit: canPrice ? describeCredit(game, corporation) : undefined,
-      // What factories keep back from buying inputs, the tuning default until the player sets one (D-110)
-      factoryCashReserve: companyCashReserve(corporation, game?.getInternals?.())
-    };
-  }
-
-  /**
-   * Get all corporations controlled by the current player.
-   * @returns {Object[]} Player-owned corporations.
-   * @example
-   * const companies = getPlayerControlledCorporations();
-   */
-  function getPlayerControlledCorporations() {
-    const currentGame = getCurrentGame();
-    if (!currentGame || !currentGame.getPlayer()) {
-      return [];
-    }
-
-    return currentGame.getPlayer().getOwnedCorporations(currentGame.getCorporations());
-  }
-
-  /**
-   * Find a player-controlled corporation by name.
-   * @param {string} companyName - Corporation name.
-   * @returns {Object|null} Corporation instance or null.
-   * @example
-   * const corporation = findPlayerControlledCorporation('Acme Corp');
-   */
-  function findPlayerControlledCorporation(companyName) {
-    if (!companyName) {
-      return null;
-    }
-
-    return getPlayerControlledCorporations().find(corporation => corporation.name === companyName) || null;
-  }
 
   /**
    * Build a graph-only universe response for renderer map previews.
@@ -174,22 +116,6 @@ function registerIpcHandlers(dependencies) {
       fallback,
       { baseDir, logger }
     );
-  }
-
-  /**
-   * Localized reason a company name was refused.
-   * @param {{name: string, reason: string}} nameCheck - Result of `Corporation.checkName()`.
-   * @returns {string} Message for the player.
-   * @example
-   * getCompanyNameError({ name: 'Independent', reason: 'reserved' });
-   */
-  function getCompanyNameError(nameCheck) {
-    const fallbacks = {
-      empty: 'A company needs a name',
-      reserved: `A company can't be called ${nameCheck.name}`,
-      taken: `Another company is already called ${nameCheck.name}`
-    };
-    return getMessageText(`errors.company_name_${nameCheck.reason}`, { companyName: nameCheck.name }, fallbacks[nameCheck.reason]);
   }
 
   // IPC: Open or focus the new game setup modal window.
@@ -276,7 +202,7 @@ function registerIpcHandlers(dependencies) {
     }
     const nameCheck = Corporation.checkName(playerData.corporation.name);
     if (!nameCheck.valid) {
-      event.reply('player-creation-error', { message: getCompanyNameError(nameCheck) });
+      event.reply('player-creation-error', { message: describeNameRefusal(nameCheck, getMessageText) });
       return;
     }
 
@@ -335,87 +261,9 @@ function registerIpcHandlers(dependencies) {
     };
   });
 
-  // IPC: Return all player-controlled company management snapshots.
-  ipcMain.handle('get-player-companies', () => {
-    return getPlayerControlledCorporations().map(corporation => getCompanyManagementState(corporation));
-  });
-
-  // IPC: Return one company management snapshot by company name.
-  ipcMain.handle('get-company-management-state', (event, { companyName } = {}) => {
-    const corporation = findPlayerControlledCorporation(companyName);
-    return getCompanyManagementState(corporation);
-  });
-
-  // IPC: Update company profile details and synchronize owned object ownership names.
-  ipcMain.handle('update-company-profile', (event, payload = {}) => {
-    const currentGame = getCurrentGame();
-    const corporation = findPlayerControlledCorporation(payload.currentName);
-    if (!corporation) {
-      return { success: false };
-    }
-
-    const previousName = corporation.name;
-
-    // A blank name leaves the name as it is; anything else must pass the company name rules.
-    if (typeof payload.name === 'string' && payload.name.trim().length > 0) {
-      const otherNames = currentGame.getCorporations()
-        .filter(other => other !== corporation)
-        .map(other => other.name);
-      const nameCheck = Corporation.checkName(payload.name, otherNames);
-      if (!nameCheck.valid) {
-        return { success: false, reason: nameCheck.reason, message: getCompanyNameError(nameCheck) };
-      }
-      // TODO(M1.10): use a Corporation accessor for renames when the company IPC cluster moves (#50).
-      corporation.name = nameCheck.name;
-    }
-
-    if (typeof payload.description === 'string') {
-      corporation.description = payload.description.trim();
-    }
-
-    if (previousName !== corporation.name) {
-      currentGame.getUniverse().stellarObjects.forEach((stellarObject) => {
-        if (stellarObject.owner === previousName) {
-          stellarObject.setOwner(corporation.name);
-        }
-      });
-    }
-
-    return { success: true, company: getCompanyManagementState(corporation) };
-  });
-
-  // IPC: Update a company dividend rate.
-  ipcMain.handle('update-company-dividend-rate', (event, payload = {}) => {
-    const corporation = findPlayerControlledCorporation(payload.companyName);
-    if (!corporation) {
-      return { success: false };
-    }
-
-    const dividendRate = Number(payload.dividendRate);
-    const success = corporation.setDividendRate(dividendRate);
-    return { success, company: getCompanyManagementState(corporation) };
-  });
-
-  // IPC: Issue additional company shares.
-  ipcMain.handle('issue-company-shares', (event, payload = {}) => {
-    const corporation = findPlayerControlledCorporation(payload.companyName);
-    if (!corporation) {
-      return { success: false };
-    }
-
-    const shares = Number(payload.shares);
-    const success = corporation.issueShares(shares);
-    return { success, company: getCompanyManagementState(corporation) };
-  });
-
-  // Company money handlers (transfer to company, borrowing and repaying) live in src/ipc/companyHandlers.js.
-  registerCompanyHandlers({
-    ipcMain,
-    getCurrentGame,
-    findPlayerControlledCorporation,
-    getCompanyManagementState,
-    getMessageText
-  });
+  // The company window (src/ipc/companyHandlers.js) and the world economy panel (src/ipc/economyHandlers.js).
+  registerCompanyHandlers({ ipcMain, getCurrentGame, getMessageText });
+  registerEconomyHandlers({ ipcMain, getCurrentGame, getMessageText });
 
   // Passing time (advance-time) lives in src/ipc/timeHandlers.js.
   registerTimeHandlers({ ipcMain, getCurrentGame, getMessageText });

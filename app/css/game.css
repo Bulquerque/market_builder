@@ -968,3 +968,53 @@
 #stock-buildings .market-full {
   color: #f6ad55;
 }
+
+/* Tables of figures: the company dashboard and the world economy window (M1.10) */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.data-table th,
+.data-table td {
+  padding: 6px 8px;
+  text-align: right;
+  border-bottom: 1px solid #4a5568;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th {
+  color: #a0aec0;
+  font-weight: normal;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  text-align: left;
+}
+
+.data-table .market-full,
+.data-table .is-loss,
+.dashboard-attention,
+.build-confirm-warning {
+  color: #f6ad55;
+}
+
+.economy-modal {
+  padding: 20px;
+}
+
+.economy-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.building-estimate {
+  flex-basis: 100%;
+  font-size: 0.9em;
+  color: #cbd5e0;
+}

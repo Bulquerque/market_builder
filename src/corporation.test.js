@@ -76,6 +76,16 @@ describe('Corporation', () => {
     });
   });
 
+  test('rename takes a valid name, trimmed, and refuses the rest; the description is trimmed too (M1.10)', () => {
+    const company = new Corporation('Acme', 'Old');
+    expect(company.rename('Rival Co', ['Rival Co'])).toEqual({ valid: false, name: 'Rival Co', reason: 'taken' });
+    expect(company.name).toBe('Acme');
+    expect(company.rename('  Acme Hauling ').valid).toBe(true);
+    expect(company.name).toBe('Acme Hauling');
+    company.setDescription('  Flour and bread ');
+    expect(company.description).toBe('Flour and bread');
+  });
+
   describe('checkName', () => {
     test('accepts a new name, trimmed', () => {
       expect(Corporation.checkName('  Acme Hauling ', ['Rival Co']))

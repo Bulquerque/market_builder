@@ -127,7 +127,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     `takeDebtDays()` are for src/bank.js only. Loans in older saves become the debt in `fromJSON()`
   - **Ownership is keyed by company name**, so names must be unique and never `INDEPENDENT_OWNER`
     ("Independent", the owner of unowned worlds). `Corporation.checkName(name, otherNames)` is the one rule,
-    applied at player creation and on rename (trimmed, compared without case)
+    applied at player creation and by `rename()` (trimmed, compared without case)
 
 - **src/bank.js** - The bank's lending (M1.9, #51, D-140 to D-143). A company asks, the bank decides
   - `describeCredit(game, company)`: debt, limit (`credit.limitShare` × collateral), available (also capped by the bank's
@@ -164,9 +164,11 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     (src/economy/factories.js): `products` for extraction, the recipes naming the building for a Factory. Pass
     `recipes` (`game.getRecipes()`) to `constructBuilding()` (in the pricing argument), `grantBuilding()`,
     `getBuildOptions()` and `setBuildingProduct()`. A Factory's build options describe each recipe (`recipe`:
-    inputs, outputs, `runsPerDay`, `perDay` from `projectedMargin()`); switching says `construction.recipe_set`,
+    inputs, outputs, `runsPerDay`); switching says `construction.recipe_set`,
     or `recipe_set_experience` when it drops a stage. Pass `internals` to `setBuildingProduct()` too. A finished
-    Factory's build menu instance has `experience` and `outlook` (its own runs, margin and stage on each recipe, M2.6)
+    Factory's build menu instance has `experience` and `outlook` (its own runs and stage on each recipe, M2.6)
+  - An option's `earns` says it makes or sells something, so the menu can ask what it would add (`estimates.js`).
+    A quote's `reserveWarning` (`{ reserve, cashAfter }`) says paying leaves less cash than the factory reserve
   - `quoteConstruction()` prices a build and changes nothing; `constructBuilding()` is that plus paying
   - The player's actions: `quoteBuildAtCurrentObject(game, { buildingType, product })`,
     `confirmBuildAtCurrentObject(game, { buildingType, product, agreedTotal })`,
@@ -178,7 +180,19 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     back. `buildBuildingAtCurrentObject(game, type, product)` is the step under it, without that check
 
 - **src/companyWorlds.js** - `getCompanyWorlds(game, company)`: the company window's Worlds tab (D-138), view only:
-  each world's system, value (finished buildings included), building slots and `distanceTicks` from the ship (0 in its system, null with no route)
+  each world's system, value (finished buildings included), building slots and `distanceTicks` from the ship (0 in its system, null with no route).
+  `getHomeWorldSummary(game, company)`: the home world as the player state names it
+
+- **src/companyLedger.js** - `CompanyLedger`, on every company as `company.ledger` (M1.10): its last 7 days, the cash and net
+  worth its week started with, and which warnings it has had. Saved with the company; older saves start empty. Read it
+  with `getDays()` / `getWeekStart()`; only the daily cycle writes it
+
+- **src/companyDashboard.js** - `getCompanyDashboard(game, company)` (M1.10): cash, debt, net worth, the week so far, and
+  average days by company, world and building, from the ledger. A building's `net` counts goods passed between the
+  company's buildings; a world's and the company's are actual credits
+
+- **src/economyPanel.js** - The world economy panel (M1.10, D-146): `getEconomyOverview()`, `getWorldEconomy()`,
+  `compareGood()`, `estimateBuilding()`. **Every request is limited to systems the player has explored**, checked here
 
 - **src/market.js** - Market stocking and trades
   - `Market` class (built by `Game` with its internals): `initializeMarkets()`, `quoteTrade()`,
@@ -288,7 +302,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       `planFactories(world, ctx, ownDemand)` (other own consumers such as retail seed its `need`; from the last stage back: runs = min(capacity, takers: downstream own need, storage if
       held, `marketTakes()`); its `need` is what extraction supplies first), `affordableRuns()`, `runFactory()`
       (inputs from own stock, then bought within cash above the reserve; outputs to planned own consumers, storage
-      if held, the market, and any leftover into stock), `projectedMargin()` (the recipe picker's figure)
+      if held, the market, and any leftover into stock). Its result also says what it took from and put into stock
+      (`ownIn`, `ownOut`), `fullGood`, and `cashShort` (the cash reserve kept it from buying)
     - `factoryExperience.js` (M2.6, D-123, D-124), pure: `experienceFactor(instance, internals)` multiplies a
       Factory's runs everywhere they are worked out (`factoryRunsPerDay()`, and demand.js's `factoryDailyUse()` and
       `ownDailyCapacity()`); `switchedExperience()` is the one rule for what a switch costs (one stage for the same
@@ -297,6 +312,17 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
       here: saves from before M2.6 lack it (no `SAVE_VERSION` change)
     - `factoryTuning.js`: `getFactoryTuning()` and `companyCashReserve(company, internals)` (D-110), with no
       dependencies so the company window's IPC can use them
+    - `transferValues.js` (M1.10, D-147): `valueTransfers(world, production, ctx)` sets `passedOut`, `passedIn` and `net`
+      on each production entry. Goods a company's buildings pass each other on a day count at the lower of what they cost
+      to make that day and what the local market would pay. **Figures only: no money moves (D-61)**, and credits always equal charges,
+      so the buildings' nets add up to the world's (less `stockRevenue`). Goods from older or unloaded stock are free
+    - `estimates.js` (M1.10, D-148): `estimateNewBuilding()` and `estimateSwitch()`, the one answer to "what would it earn?".
+      They run the real `runDay()` on private copies of the world, with and without the change, for 45 days to settle and
+      14 to measure, so they follow any rule change. The wallet and Factory experience are held at today's level. About
+      50 ms each, so each is its own request (`get-building-estimate`) and nothing waits for them all
+    - `companyReports.js` (M1.10): the daily cycle's last step. Records each company's day in its ledger and adds
+      `report.alerts` (the player's new warnings: `ALERT_TYPES` low cash under 7 days of upkeep, cash reserve, market full; each
+      warns once, and again only after a week without it) and, at a week's end, `report.weekly`
     - `moneyGrowth.js` (M1.6, D-54, D-74, D-76): the only new money during play. The galaxy is endowed the
       day's total and pays each world whose buildings sold production today `salesShare` × those sales, at
       most `worldDailyCapShare` × its healthy wallet a day (`money_growth` for both); credits over the cap are
@@ -329,16 +355,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   (`controlledLocalWorld()` from construction.js with `company_stock.reasons.*` wording). No money moves except the
   sale (D-67)
 
-- **src/ipc/stockHandlers.js** - `registerStockHandlers(deps)`: `get-company-stock`, `set-stock-hold`,
-  `load-company-stock`, `unload-to-company-stock` (all invoke). Selling company cargo is `trade-goods` with
-  `action: 'sell_company'`
-
-- **src/ipc/companyHandlers.js** - `registerCompanyHandlers(deps)`: `transfer-to-company`, `take-company-loan` (`{ companyName, amount }`),
-  `make-company-loan-payment` (`amount`, or `payOff: true` to pay all that is owed, read in the main process),
-  `set-company-cash-reserve` (M2.3, D-110: `{ companyName, amount }`, a whole
-  number 0 or more) and `get-company-worlds` (M1.8, `{ worlds }`), with localized `company_management.results.*` messages. `get-company-management-state`
-  (windowManager.js) adds `factoryCashReserve`, the default until set, and `credit` (`describeCredit()`, M1.9). The other company
-  handlers move here in M1.10 (#50)
+- **src/ipc/** - IPC handlers by feature, and the rules for adding one: see `src/ipc/CLAUDE.md`
 
 - **src/persistence.js** - Save and load
   - `getSaveData(game)`, `saveGame(game, filename)`, `loadGame(saveDataOrFilename)`
@@ -356,7 +373,7 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - This replaces hand-written field lists, which silently dropped any field nobody added to them (#39).
     **Don't write a field list for a persisted class.** The round-trip tests in `src/persistence.test.js`
     fail if a field is lost
-  - Persisted classes: `Player`, `NPC`, `Corporation`, `System`, `StellarObject`, `WorldBuildings` (inside a
+  - Persisted classes: `Player`, `NPC`, `Corporation`, `CompanyLedger` (inside a `Corporation`), `System`, `StellarObject`, `WorldBuildings` (inside a
     `StellarObject`, which excludes `buildings` from `restoreFields` and rebuilds it with `WorldBuildings.fromJSON`)
 
 - **src/testFixtures.js** - Shared test fixtures from real classes: `createTestPlayerData()`,
@@ -395,11 +412,12 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
   - `clock.js`: `advanceTime(game, { mode: 'days', days } | { mode: 'until' })` waits a day at a time, each to
     the next day boundary, capped at `advanceCapDays` (checked here, in the main process). "Until" stops at
     the first `STOP_CONDITIONS` entry that matches a day; add a stop condition there, with a
-    `time.stop_reasons.*` message (a test checks every reason has one)
+    `time.stop_reasons.*` message (a test checks every reason has one). It stops for finished construction, each new
+    warning (D-144) and the week's end
   - `dailyCycle.js`: `DAILY_STEPS`, the day's work in order (worlds, growth, recirculation, interest,
-    solvency, rivals, leaderboard, summaries; the last four are empty placeholders until their milestone). A
+    solvency, rivals, leaderboard, summaries; solvency, rivals and leaderboard are empty until their milestone). A
     step gets `{ game, day, report, tuning }`, may add to the report (`events`, and since M1.4 `worlds`,
-    `player`, `growth`, `recirculation`, and `interest` since M1.9), and moves money only through `money.js`. A step that throws stops the cycle and reaches
+    `player`, `growth`, `recirculation`, `interest` since M1.9, `alerts` and `weekly` since M1.10), and moves money only through `money.js`. A step that throws stops the cycle and reaches
     the caller. Reports carry `dayOfWeek` for display
   - Notice types live in `NOTICE_TYPES`, each with a `time.notices.*` message the renderer shows
 
@@ -433,9 +451,6 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
     draws from `Math.random` directly. Only the harness does this; the game's own seeded RNG comes in M4.1
   - Add a metric to `metrics.js` and a check to `checks.js` as the economy grows (rivals)
 
-- **src/ipc/timeHandlers.js** - `registerTimeHandlers(deps)`: `advance-time` (invoke), returning
-  `{ success, stopReason, daysAdvanced, notices, days, clock }` or `{ success: false, reason }`
-
 - **src/passengers.js** - `loadPassengers(game, objectId, count)` and `unloadPassengers(...)`, moving people
   between a world's population and the player's cargo. `Game` delegates here
 
@@ -446,8 +461,8 @@ Always sign comments so it's clear when they were AI generated. Both commit comm
 - **src/logger.js** - `configureLogger(options)` and `createLogger(scope)` on electron-log. Use a scoped
   logger in main-process code, not `console`
 
-- **src/windowManager.js** - `registerIpcHandlers(dependencies)`: every `ipcMain.on()` / `ipcMain.handle()`
-  registration, plus the universe and setup state used while a new game is being created. The game itself
+- **src/windowManager.js** - `registerIpcHandlers(dependencies)`: registers `src/ipc/` and the channels not yet moved
+  there (new ones go in `src/ipc/`, D-150), plus the universe and setup state used while a new game is being created. The game itself
   stays in `main.js` (`getCurrentGame()` / `setCurrentGame()`)
 
 - **src/eventBus.js** - Pub/sub event system

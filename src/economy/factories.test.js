@@ -9,8 +9,7 @@ const {
   factoryInputGoods,
   marketTakes,
   planFactories,
-  affordableRuns,
-  projectedMargin
+  affordableRuns
 } = require('./factories');
 const { runWorldDay } = require('./worldDay');
 const { REASONS } = require('./money');
@@ -277,16 +276,5 @@ describe('factories (M2.3)', () => {
       setStock(world, 'wheat', 41);
       expect(affordableRuns(world, flour, 30, 1e9, ctx)).toBe(10);
     });
-  });
-
-  test('projectedMargin prices a recipe at today\'s quotes, less the Factory\'s wages and energy', () => {
-    const { world, ctx } = withFactories(['flour']);
-    const margin = projectedMargin(world, ctx.recipes.flour, ctx.buildingsData.Factory, ctx.goodsData, ctx.internals);
-    expect(margin.runsPerDay).toBe(6);
-    expect(Number.isInteger(margin.perDay)).toBe(true);
-    const noMarket = { productivityModifiers: world.productivityModifiers, marketState: null };
-    const atValues = projectedMargin(noMarket, ctx.recipes.flour, ctx.buildingsData.Factory, ctx.goodsData, ctx.internals);
-    // 6 runs × (4 flour × 19 − 4 wheat × 8) − 20 upkeep
-    expect(atValues.perDay).toBe(6 * ((4 * ctx.goodsData.flour.value) - (4 * ctx.goodsData.wheat.value)) - 20);
   });
 });

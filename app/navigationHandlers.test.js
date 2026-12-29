@@ -870,7 +870,7 @@ describe('navigationHandlers', () => {
           <button id="advance-until-btn" class="action-btn">Wait Until Something Happens</button>
         </div>
       `);
-      window.gameHelpers = { logClientError: jest.fn() };
+      window.gameHelpers = { logClientError: jest.fn(), formatSigned: require('./gameHelpers').formatSigned };
       navigationHandlers.init(mockContext);
     });
 
@@ -975,25 +975,68 @@ describe('navigationHandlers', () => {
       expect(mockContext.addMessage).not.toHaveBeenCalledWith('message:time.day_summary', expect.anything());
     });
 
-    test('interest a player\'s company paid gets its own line, even with nothing running; a rival\'s does not (M1.9)', async () => {
-      const interest = [
-        { companyName: 'Trade Guild', amount: 338, weeklyRate: 0.0225, averageDebt: 15000, isPlayer: true },
-        { companyName: 'Rival', amount: 90, weeklyRate: 0.01, averageDebt: 9000, isPlayer: false }
-      ];
-      mockApi.invoke.mockResolvedValue({
-        ...success,
-        mode: 'days',
-        notices: [],
-        days: [
-          { day: 7, dayOfWeek: 7, week: 1, interest, player: { revenue: 240, upkeep: 35, net: 205, buildings: 1 } },
-          { day: 14, dayOfWeek: 7, week: 2, interest, player: { revenue: 0, upkeep: 0, net: 0, buildings: 0 } }
-        ]
+    describe('weeks and warnings (M1.10, D-144, D-145)', () => {
+      const player = { revenue: 240, upkeep: 35, net: 205, buildings: 1 };
+      const full = { key: 'market_full:3:wheat', type: 'market_full', companyName: 'Trade Guild', worldName: 'Vivant',
+        goodLabel: 'Wheat' };
+      const weekly = [{
+        companyName: 'Trade Guild', week: 1, sales: 12500, inputs: 3000, upkeep: 900, interest: 338, net: 8262,
+        cash: 18262, cashChange: 8262, netWorth: 66000, netWorthChange: -1500, attention: [full]
+      }];
+
+      /**
+       * Wait some days that go as given.
+       * @param {number} count - Days waited.
+       * @param {Object<number, Object>} [extras={}] - Extra report fields by day.
+       * @returns {Promise<Array[]>} Every console line, as `[key, vars]`.
+       */
+      async function waitDays(count, extras = {}) {
+        const days = Array.from({ length: count }, (_, index) =>
+          ({ day: index + 1, dayOfWeek: (index % 7) + 1, week: Math.floor(index / 7) + 1, player, ...extras[index + 1] }));
+        mockApi.invoke.mockResolvedValue({ ...success, mode: 'days', notices: [], days });
+        await navigationHandlers.handleAdvance({ mode: 'days', days: count });
+        return mockContext.addMessage.mock.calls;
+      }
+      const linesOf = (calls, key) => calls.filter(([called]) => called === `message:time.${key}`);
+
+      test('a wait of 6 days prints each day; one of 7 or more prints only the week\'s summary', async () => {
+        expect(linesOf(await waitDays(6), 'day_summary')).toHaveLength(6);
+        mockContext.addMessage.mockClear();
+        const calls = await waitDays(14, { 7: { weekly }, 14: { weekly } });
+        expect(linesOf(calls, 'day_summary')).toHaveLength(0);
+        expect(linesOf(calls, 'week_summary')).toHaveLength(2);
       });
 
-      await navigationHandlers.handleAdvance({ mode: 'days', days: 2 });
+      test('a short wait that ends a week prints both, with figures formatted and signed', async () => {
+        const calls = await waitDays(1, { 1: { weekly } });
+        expect(linesOf(calls, 'day_summary')).toHaveLength(1);
+        expect(linesOf(calls, 'week_summary')).toEqual([['message:time.week_summary', {
+          week: 1, companyName: 'Trade Guild', sales: '12,500', inputs: '3,000', upkeep: '900', interest: '338',
+          net: '+8,262', cash: '18,262', cashChange: '+8,262', netWorth: '66,000', netWorthChange: '-1,500'
+        }]]);
+      });
 
-      const lines = mockContext.addMessage.mock.calls.filter(([key]) => key === 'message:time.interest_paid');
-      expect(lines).toEqual(Array(2).fill(['message:time.interest_paid', { companyName: 'Trade Guild', amount: 338, rate: '2.25' }]));
+      test('a new warning prints once: with its day, or as part of the summary when a week ends', async () => {
+        const alerts = [full];
+        expect(linesOf(await waitDays(9, { 2: { alerts } }), 'alerts.market_full')).toEqual([
+          ['message:time.alerts.market_full', alerts[0]]
+        ]);
+        mockContext.addMessage.mockClear();
+        for (const day of [3, 7]) {
+          mockContext.addMessage.mockClear();
+          const reports = day === 7 ? { 7: { alerts, weekly } } : { [day]: { alerts }, 7: { weekly } };
+          expect(linesOf(await waitDays(7, reports), 'alerts.market_full')).toEqual([
+            ['message:time.alerts.market_full', alerts[0]]
+          ]);
+        }
+      });
+
+      test('a warning that is over before its week ends still prints', async () => {
+        const over = { ...full, key: 'low_cash', type: 'low_cash' };
+        const calls = await waitDays(7, { 3: { alerts: [over] }, 7: { weekly } });
+        expect(linesOf(calls, 'alerts.low_cash')).toHaveLength(1);
+        expect(linesOf(calls, 'alerts.market_full')).toHaveLength(1);
+      });
     });
 
     test('the time buttons are command buttons', () => {

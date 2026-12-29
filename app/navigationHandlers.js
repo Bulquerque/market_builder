@@ -1,4 +1,7 @@
 (function () {
+  /** Waits and trips shorter than this many days print a line for each day (D-145). */
+  const DAY_LINES_BELOW = 7;
+
   // Context references set during init()
   let _api;
   let _commandParser;
@@ -133,51 +136,76 @@
   }
 
   /**
-   * Show what happened while an action spent time: each notice (such as construction finishing), then one line
-   * for each day that ended, with what the player's worlds earned and paid (D-52). Days on which the player
-   * has no buildings running print nothing. The weekly summary arrives in M1.10.
+   * Show what happened while an action spent time: each notice (such as construction finishing), then for each day that
+   * ended a line with what the player's worlds earned and paid, any new warning, and at a week's end its summary.
+   * Waits of a week or more leave out the daily lines (D-145). Days on which the player has no buildings running have
+   * no daily line.
    * @param {{notices?: Object[], days?: Object[]}} result - An action result from the main process.
    * @example
    * _showTimeReport(jumpResult);
    */
   function _showTimeReport(result) {
+    const days = result?.days || [];
+    const summaries = days.flatMap((day) => day?.weekly || []);
+    const inSummary = (alert, { week }) => summaries.some((summary) => summary.week === week &&
+      summary.companyName === alert.companyName && summary.attention.some(({ key }) => key === alert.key));
     (result?.notices || []).forEach((notice) => {
       _addMessage(`message:time.notices.${notice.type}`, notice);
     });
-    (result?.days || []).forEach((day) => {
-      if (!day?.player || day.player.buildings <= 0) {
-        _showInterest(day);
-        return;
+    days.forEach((day) => {
+      if (days.length < DAY_LINES_BELOW && day?.player?.buildings > 0) {
+        // Days the company's factories bought inputs name that cost too (M2.3)
+        const inputs = day.player.inputs || 0;
+        _addMessage(inputs > 0 ? 'message:time.day_summary_factories' : 'message:time.day_summary', {
+          dayOfWeek: day.dayOfWeek,
+          week: day.week,
+          revenue: day.player.revenue,
+          upkeep: day.player.upkeep,
+          inputs,
+          net: day.player.net
+        });
       }
-      // Days the company's factories bought inputs name that cost too (M2.3)
-      const inputs = day.player.inputs || 0;
-      _addMessage(inputs > 0 ? 'message:time.day_summary_factories' : 'message:time.day_summary', {
-        dayOfWeek: day.dayOfWeek,
-        week: day.week,
-        revenue: day.player.revenue,
-        upkeep: day.player.upkeep,
-        inputs,
-        net: day.player.net
-      });
-      _showInterest(day);
+      // A warning still true when its week ends in this same wait is left to that week's summary
+      (day?.alerts || []).filter((alert) => !inSummary(alert, day)).forEach(_showAlert);
+      (day?.weekly || []).forEach(_showWeek);
     });
   }
 
   /**
-   * Show the week's interest each of the player's companies paid, on the day it was taken (M1.9).
-   * @param {{interest?: Object[]}} day - A day's report from the main process.
+   * Show a warning about one of the player's companies (D-144).
+   * @param {Object} alert - `{ type, companyName, ... }` from a day's report.
    * @returns {void}
    * @example
-   * _showInterest(day);
+   * _showAlert({ type: 'market_full', worldName: 'Vivant', goodLabel: 'Wheat' });
    */
-  function _showInterest(day) {
-    (day?.interest || []).filter((entry) => entry.isPlayer).forEach((entry) => {
-      _addMessage('message:time.interest_paid', {
-        companyName: entry.companyName,
-        amount: entry.amount,
-        rate: (entry.weeklyRate * 100).toFixed(2)
-      });
+  function _showAlert(alert) {
+    _addMessage(`message:time.alerts.${alert.type}`, alert);
+  }
+
+  /**
+   * Show a company's week: what it sold and spent, how its cash and net worth changed, and what needs attention (D-145).
+   * @param {Object} summary - From a day's report, on the last day of a week.
+   * @returns {void}
+   * @example
+   * _showWeek(day.weekly[0]);
+   */
+  function _showWeek(summary) {
+    const { formatSigned } = window.gameHelpers;
+    const amount = key => Number(summary[key]).toLocaleString();
+    _addMessage('message:time.week_summary', {
+      week: summary.week,
+      companyName: summary.companyName,
+      sales: amount('sales'),
+      inputs: amount('inputs'),
+      upkeep: amount('upkeep'),
+      interest: amount('interest'),
+      net: formatSigned(summary.net),
+      cash: amount('cash'),
+      cashChange: formatSigned(summary.cashChange),
+      netWorth: amount('netWorth'),
+      netWorthChange: formatSigned(summary.netWorthChange)
     });
+    summary.attention.forEach(_showAlert);
   }
 
   /**
@@ -236,6 +264,7 @@
     const selectors = [
       '#jump-planner-btn',
       '#universe-map-btn',
+      '#economy-btn',
       '#save-game-btn',
       '#load-game-btn',
       '#player-status-btn',

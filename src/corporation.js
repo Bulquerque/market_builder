@@ -1,5 +1,6 @@
 const { toPlainData, restoreFields } = require('./serialization');
 const { SET_BALANCE } = require('./economy/balance');
+const { CompanyLedger } = require('./companyLedger');
 
 /**
  * Owner name of worlds no company owns. No company may take this name.
@@ -47,6 +48,7 @@ class Corporation {
     this.homeWorldId = null; // Stellar object id of the company's home world, set by the starting package
     // Cash factories keep back from buying inputs (M2.3, D-110); null means the tuning default
     this.factoryCashReserve = null;
+    this.ledger = new CompanyLedger(); // Its last week of days, for the dashboard and weekly summary (M1.10)
   }
 
   /**
@@ -124,6 +126,35 @@ class Corporation {
       return { valid: false, name: trimmed, reason: 'taken' };
     }
     return { valid: true, name: trimmed, reason: null };
+  }
+
+  /**
+   * Rename the company. Its worlds are owned by name, so the caller gives them the new name too
+   * (`update-company-profile`, src/ipc/companyHandlers.js).
+   * @param {string} name - New name.
+   * @param {string[]} [otherNames=[]] - Names of every other company.
+   * @returns {{valid: boolean, name: string, reason: (string|null)}} `Corporation.checkName()`'s answer; the name
+   *   changes only when it is valid.
+   * @example
+   * company.rename('Acme Hauling', ['Rival Co']).valid; // true
+   */
+  rename(name, otherNames = []) {
+    const nameCheck = Corporation.checkName(name, otherNames);
+    if (nameCheck.valid) {
+      this.name = nameCheck.name;
+    }
+    return nameCheck;
+  }
+
+  /**
+   * Set the company's description.
+   * @param {string} description - Text, trimmed here.
+   * @returns {void}
+   * @example
+   * company.setDescription('Flour, bread and nothing else');
+   */
+  setDescription(description) {
+    this.description = String(description).trim();
   }
 
   /**
@@ -631,7 +662,8 @@ class Corporation {
    */
   static fromJSON(data) {
     const corporation = restoreFields(new Corporation(data.name, data.description, data.isPlayerOwned), data,
-      { exclude: ['loans', 'nextLoanId'] });
+      { exclude: ['loans', 'nextLoanId', 'ledger'] });
+    corporation.ledger = CompanyLedger.fromJSON(data.ledger);
     if (Array.isArray(data.loans)) {
       corporation.debt += data.loans.reduce((sum, loan) => sum + (loan.remainingBalance || 0), 0);
     }
