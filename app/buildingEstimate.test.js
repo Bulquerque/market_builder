@@ -21,12 +21,12 @@ describe('buildingEstimate (M1.10, D-148)', () => {
   });
 
   test.each([
-    [{ worldId: 3, buildingType: 'Farm' }, 1430, 'One more would add about 1,430 cr a day here once the market settles.'],
-    [{ worldId: 3, buildingType: 'Farm' }, -7, 'One more would lose about 7 cr a day here once the market settles.'],
-    [{ worldId: 3, buildingType: 'Farm' }, 0, 'One more would change nothing here once the market settles.'],
-    [{ worldId: 3, buildingId: 1 }, 25, 'Switching would add about 25 cr a day here once the market settles.'],
-    [{ worldId: 3, buildingId: 1 }, -25, 'Switching would lose about 25 cr a day here once the market settles.'],
-    [{ worldId: 3, buildingId: 1 }, 0, 'Switching would change nothing here once the market settles.']
+    [{ worldId: 3, buildingType: 'Farm' }, 1430, 'One more would add about 1,430 cr a day.'],
+    [{ worldId: 3, buildingType: 'Farm' }, -7, 'One more would lose about 7 cr a day.'],
+    [{ worldId: 3, buildingType: 'Farm' }, 0, 'One more would change nothing.'],
+    [{ worldId: 3, buildingId: 1 }, 25, 'Switching would add about 25 cr a day.'],
+    [{ worldId: 3, buildingId: 1 }, -25, 'Switching would lose about 25 cr a day.'],
+    [{ worldId: 3, buildingId: 1 }, 0, 'Switching would change nothing.']
   ])('%j at %d a day reads "%s"', async (asked, perDay, text) => {
     context.api.invoke.mockResolvedValue({ success: true, perDay });
     await buildingEstimate.showEstimate(element, asked, context);

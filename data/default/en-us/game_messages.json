@@ -641,12 +641,12 @@
       "option": "{building}: {product}",
       "help": "Worked out by running this world until its market settles, with the buildings now on it and those under construction, and enough cash to run them.",
       "working": "Working out what it would earn here...",
-      "build_gain": "One more would add about {perDay} cr a day here once the market settles.",
-      "build_loss": "One more would lose about {perDay} cr a day here once the market settles.",
-      "build_none": "One more would change nothing here once the market settles.",
-      "switch_gain": "Switching would add about {perDay} cr a day here once the market settles.",
-      "switch_loss": "Switching would lose about {perDay} cr a day here once the market settles.",
-      "switch_none": "Switching would change nothing here once the market settles."
+      "build_gain": "One more would add about {perDay} cr a day.",
+      "build_loss": "One more would lose about {perDay} cr a day.",
+      "build_none": "One more would change nothing.",
+      "switch_gain": "Switching would add about {perDay} cr a day.",
+      "switch_loss": "Switching would lose about {perDay} cr a day.",
+      "switch_none": "Switching would change nothing."
     }
   }
 }

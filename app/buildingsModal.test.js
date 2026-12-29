@@ -217,7 +217,7 @@ describe('buildingsModal', () => {
         const item = document.querySelector('#buildings-list .building-item');
         expect(mockApi.invoke).toHaveBeenCalledWith('get-building-estimate', { worldId: 2, buildingType: 'Farm', product: 'wheat' });
         const estimate = item.querySelector('.building-new-estimate');
-        expect(estimate.textContent).toContain('One more would add about 40 cr a day here');
+        expect(estimate.textContent).toContain('One more would add about 40 cr a day.');
         expect(estimate.closest('.building-instance')).toBeNull();
         // The Farm already there keeps its own line, for a switch, empty
         expect(item.querySelector('.building-instance .building-estimate').textContent).toBe('');
@@ -226,7 +226,7 @@ describe('buildingsModal', () => {
         select.value = 'cotton';
         select.dispatchEvent(new Event('change'));
         await flush();
-        expect(estimate.textContent).toContain('One more would lose about 12 cr a day here');
+        expect(estimate.textContent).toContain('One more would lose about 12 cr a day.');
         expect(messages.missingKeys).toEqual([]);
       });
 
@@ -252,7 +252,7 @@ describe('buildingsModal', () => {
         select.dispatchEvent(new Event('change'));
         await flush();
         expect(mockApi.invoke).toHaveBeenCalledWith('get-building-estimate', { worldId: 2, buildingId: 1, product: 'cotton' });
-        expect(estimate.textContent).toBe('Switching would add about 25 cr a day here once the market settles.');
+        expect(estimate.textContent).toBe('Switching would add about 25 cr a day.');
 
         select.value = 'water';
         select.dispatchEvent(new Event('change'));
